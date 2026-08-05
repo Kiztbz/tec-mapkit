@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>tec-mapkit — a dark map that's yours to own</title>
+  <meta name="description" content="Embeddable dark vector map for React or vanilla JS. MIT-licensed, own your data, no per-request billing. Clustered markers, road-network routing, opinionated theme." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&family=Inter:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+
+<body>
+  <header class="site-header">
+    <a href="/" class="logo" aria-label="tec-mapkit home">
+      <span class="logo-mark" aria-hidden="true"></span>
+      tec-mapkit
+    </a>
+    <nav>
+      <a href="#demo">Demo</a>
+      <a href="#docs">Docs</a>
+      <a href="https://github.com/Kiztbz/tec-mapkit" rel="noopener">GitHub</a>
+      <a href="https://www.npmjs.com/package/tec-mapkit" rel="noopener">npm</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="eyebrow">v1.0.0 &nbsp;·&nbsp; MIT-licensed &nbsp;·&nbsp; on npm</div>
+      <h1>A dark map<br />that's <span class="accent">yours to own</span>.</h1>
+      <p class="tagline">
+        Embeddable vector map for the web. Ships as one npm package. Point it at your own
+        GeoJSON, style it with your own palette, keep your data on your own infrastructure.
+        No per-request billing, no tile server to rent, no SDK lock-in.
+      </p>
+      <div class="install">
+        <code id="install-cmd">npm install tec-mapkit maplibre-gl</code>
+        <button type="button" class="copy-btn" data-copy="npm install tec-mapkit maplibre-gl" aria-label="Copy install command">Copy</button>
+      </div>
+    </section>
+
+    <section id="demo" class="demo-section">
+      <div class="demo-heading">
+        <div class="eyebrow">live demo</div>
+        <h2>Click any two pins.</h2>
+        <p>Real routing along the road network — not a straight line — computed on the client.</p>
+      </div>
+
+      <div class="demo-wrap">
+        <div id="map" class="demo-map" role="application" aria-label="Interactive map demo"></div>
+        <div id="route-panel" class="route-panel" aria-live="polite" hidden>
+          <div class="route-panel-inner"></div>
+        </div>
+        <div id="demo-error" class="demo-error" hidden>
+          <div>Demo failed to load in this browser.</div>
+          <div class="dim">Check the console; the library still works fine when installed locally.</div>
+        </div>
+        <div class="demo-legend">
+          <span><span class="dot" style="background:#FF2E88"></span> Restaurant</span>
+          <span><span class="dot" style="background:#2DE2E6"></span> Cafe</span>
+          <span><span class="dot" style="background:#FF8A3D"></span> Shop</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="feature">
+        <h3>Clustered markers</h3>
+        <p>Auto-clustering below zoom 14, canvas-generated icons per category, weighted symbol sorting. No sprite sheets to ship.</p>
+      </div>
+      <div class="feature">
+        <h3>Road-network routing</h3>
+        <p>Dijkstra weighted by estimated travel time per road class. <code>engine.route(a, b)</code> returns distance, duration, and the path.</p>
+      </div>
+      <div class="feature">
+        <h3>Own your data</h3>
+        <p>Bring your own OpenStreetMap extract. Serve it from any static host. No hosted tiles, no per-request billing, no vendor lock-in.</p>
+      </div>
+      <div class="feature">
+        <h3>React or vanilla</h3>
+        <p>Framework-agnostic <code>MapEngine</code> core, with an optional React binding at <code>tec-mapkit/react</code>. Zero React overhead if you don't need it.</p>
+      </div>
+      <div class="feature">
+        <h3>Themed by default</h3>
+        <p>Three palettes ship: <code>midnight</code>, <code>slate</code>, <code>daylight</code>. Or pass your own token bag. Zone colours come from the data.</p>
+      </div>
+      <div class="feature">
+        <h3>Tiny and typed</h3>
+        <p>~90KB gzipped including MapLibre glue. Ships hand-written TypeScript declarations — no <code>@types/</code> package needed.</p>
+      </div>
+    </section>
+
+    <section id="docs" class="quickstart">
+      <div class="eyebrow">get started</div>
+      <h2>Two lines of setup.</h2>
+
+      <div class="code-group">
+        <div class="code-label">1. Install</div>
+        <pre><code>npm install tec-mapkit maplibre-gl</code></pre>
+      </div>
+
+      <div class="code-group">
+        <div class="code-label">2. Import MapLibre's CSS once</div>
+        <pre><code>import 'maplibre-gl/dist/maplibre-gl.css';</code></pre>
+      </div>
+
+      <div class="code-group">
+        <div class="code-label">3. Drop in the map</div>
+        <pre><code>import { MapCanvas } from 'tec-mapkit/react';
+
+&lt;MapCanvas
+  center={[-0.1276, 51.5072]}
+  zoom={14}
+  basemap="/your-basemap.geojson"
+  markers={restaurants.map(r =&gt; ({
+    id: r.id, lng: r.lng, lat: r.lat,
+    label: r.name, category: r.cuisine,
+  }))}
+  onMarkerClick={m =&gt; setSelected(m.id)}
+/&gt;</code></pre>
+      </div>
+
+      <p class="quickstart-note">
+        Full documentation lives in the <a href="https://github.com/Kiztbz/tec-mapkit#readme" rel="noopener">README</a> —
+        marker API, routing, theming, remote server, everything.
+      </p>
+    </section>
+
+    <section class="pitch">
+      <h2>Why it exists</h2>
+      <p>
+        Consumer map SDKs are billed per request and boxed into someone else's aesthetic.
+        This one is the opposite: MIT-licensed, one npm install, styled dark by default,
+        and the data plane is whatever GeoJSON you point at it. If you can host a static
+        file, you can ship a map.
+      </p>
+      <p>
+        Distance and travel-time work along real roads — most SDKs charge for that as a
+        separate directions API. Here it's <code>engine.route(from, to)</code>, computed
+        in the browser from the same basemap you're already rendering.
+      </p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <div class="logo small">tec-mapkit</div>
+        <div class="dim">© 2026 Kiztbz. MIT.</div>
+      </div>
+      <nav class="footer-nav">
+        <a href="https://github.com/Kiztbz/tec-mapkit" rel="noopener">GitHub</a>
+        <a href="https://www.npmjs.com/package/tec-mapkit" rel="noopener">npm</a>
+        <a href="https://github.com/Kiztbz/tec-mapkit/issues" rel="noopener">Issues</a>
+      </nav>
+    </div>
+    <div class="footer-fine">
+      Map demo uses synthetic geometry. Real deployments should attribute
+      OpenStreetMap when the basemap is OSM-derived — the library does this by default.
+    </div>
+  </footer>
+
+  <script type="module" src="./demo.js"></script>
+  <script>
+    // Copy button — small enough to inline
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(btn.dataset.copy);
+          const orig = btn.textContent;
+          btn.textContent = 'Copied';
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        } catch { /* clipboard may be denied on file:// */ }
+      });
+    });
+  </script>
+</body>
+</html>

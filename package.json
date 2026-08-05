@@ -1,0 +1,64 @@
+{
+  "name": "tec-mapkit",
+  "version": "1.0.0",
+  "description": "Embeddable dark-themed vector map engine. Framework-agnostic core with a React binding, pluggable basemaps, clustered marker layers, zone overlays, and road-network distance/time routing.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kiztbz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kiztbz/TEC.git",
+    "directory": "packages/mapkit"
+  },
+  "homepage": "https://github.com/Kiztbz/TEC/tree/main/packages/mapkit#readme",
+  "bugs": {
+    "url": "https://github.com/Kiztbz/TEC/issues"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js",
+      "require": "./dist/react.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/core.test.mjs && node test/routing.test.mjs",
+    "prepublishOnly": "npm test && node build.mjs"
+  },
+  "peerDependencies": {
+    "maplibre-gl": ">=3.0.0",
+    "react": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "maplibre-gl": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "map",
+    "maplibre",
+    "vector-map",
+    "geojson",
+    "clustering",
+    "dark-map"
+  ],
+  "sideEffects": false
+}

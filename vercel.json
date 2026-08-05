@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": null,
+  "installCommand": null,
+  "outputDirectory": "site",
+  "framework": null,
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "headers": [
+    {
+      "source": "/demo-basemap.geojson",
+      "headers": [
+        { "key": "cache-control", "value": "public, max-age=3600, s-maxage=86400" }
+      ]
+    },
+    {
+      "source": "/(styles.css|demo.js)",
+      "headers": [
+        { "key": "cache-control", "value": "public, max-age=300, s-maxage=3600, must-revalidate" }
+      ]
+    }
+  ]
+}
