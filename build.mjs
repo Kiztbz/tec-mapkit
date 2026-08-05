@@ -20,16 +20,39 @@ const external = ['react', 'react-dom', 'maplibre-gl'];
 const entries = [
   { in: 'src/index.js', name: 'index' },
   { in: 'src/react/index.js', name: 'react' },
+  { in: 'src/campus.js', name: 'campus' },
 ];
+
+/**
+ * Keep `import('./campus.js')` out of the bundles that merely *fall back* to it.
+ *
+ * The campus geometry is ~5 MB — an unreasonable thing to inline into every
+ * build of a library most consumers point at their own basemap. `campus` is
+ * emitted as its own entry instead, and the dynamic import in engine.js is
+ * rewritten to reference that sibling file so bundlers hand it to a lazy
+ * chunk. The suffix differs per format, hence the plugin rather than a plain
+ * `external` entry.
+ *
+ * Scoped to dynamic imports so the `campus` entry itself, which resolves the
+ * same path statically, still bundles its data normally.
+ */
+const externalCampusChunk = (ext) => ({
+  name: 'external-campus-chunk',
+  setup(b) {
+    b.onResolve({ filter: /(^|\/)campus\.js$/ }, (args) =>
+      (args.kind === 'dynamic-import' ? { path: `./campus.${ext}`, external: true } : null));
+  },
+});
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
 for (const entry of entries) {
   for (const format of ['esm', 'cjs']) {
+    const ext = format === 'esm' ? 'js' : 'cjs';
     await build({
       entryPoints: [resolve(root, entry.in)],
-      outfile: resolve(out, `${entry.name}.${format === 'esm' ? 'js' : 'cjs'}`),
+      outfile: resolve(out, `${entry.name}.${ext}`),
       bundle: true,
       format,
       platform: 'browser',
@@ -37,6 +60,7 @@ for (const entry of entries) {
       jsx: 'automatic',
       loader: { '.js': 'jsx', '.jsx': 'jsx' },
       external,
+      plugins: [externalCampusChunk(ext)],
       sourcemap: true,
       legalComments: 'none',
     });
@@ -45,4 +69,4 @@ for (const entry of entries) {
 
 await cp(resolve(root, 'types'), out, { recursive: true });
 
-console.log('built -> dist/{index,react}.{js,cjs} + .d.ts');
+console.log('built -> dist/{index,react,campus}.{js,cjs} + .d.ts');

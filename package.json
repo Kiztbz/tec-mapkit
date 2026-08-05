@@ -1,7 +1,7 @@
 {
   "name": "tec-mapkit",
-  "version": "1.0.0",
-  "description": "Embeddable dark-themed vector map engine. Framework-agnostic core with a React binding, pluggable basemaps, clustered marker layers, zone overlays, and road-network distance/time routing.",
+  "version": "1.1.0",
+  "description": "Embeddable dark-themed vector map engine. Works on install — ships the TEC campus basemap and its zones. Framework-agnostic core with a React binding, pluggable basemaps, clustered marker layers, zone overlays, and road-network distance/time routing.",
   "type": "module",
   "license": "MIT",
   "author": "Kiztbz",
@@ -28,6 +28,11 @@
       "import": "./dist/react.js",
       "require": "./dist/react.cjs"
     },
+    "./campus": {
+      "types": "./dist/campus.d.ts",
+      "import": "./dist/campus.js",
+      "require": "./dist/campus.cjs"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -37,7 +42,7 @@
   ],
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/core.test.mjs && node test/routing.test.mjs",
+    "test": "node test/core.test.mjs && node test/routing.test.mjs && node test/campus.test.mjs",
     "prepublishOnly": "npm test && node build.mjs"
   },
   "peerDependencies": {

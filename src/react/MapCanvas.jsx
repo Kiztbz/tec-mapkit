@@ -8,8 +8,15 @@ import { MapEngine } from '../engine.js';
  * changing them later does not rebuild the map. Data props (`markers`, `zones`,
  * `activeMarkerId`) are live and diffed on every render.
  *
- * `markers` defaults to `[]`, so a bare `<MapCanvas />` renders a clean
- * basemap with nothing on it.
+ * A bare `<MapCanvas />` renders the bundled TEC campus basemap with its
+ * zones. `markers` defaults to `[]`, so no pins appear until you pass some.
+ *
+ * The container fills its parent, so **the parent needs a height** — the most
+ * common cause of a blank map. `<div style={{ height: '100vh' }}>` is enough.
+ *
+ * @example
+ * // Zero config.
+ * <div style={{ height: 480 }}><MapCanvas /></div>
  *
  * @example
  * <MapCanvas
@@ -23,8 +30,11 @@ import { MapEngine } from '../engine.js';
  */
 export default function MapCanvas({
   // construction (read once)
-  center = [0, 0],
-  zoom = 12,
+  // center/zoom/minZoom/maxZoom/maxBounds have no defaults here on purpose:
+  // the engine fills them in from CAMPUS_VIEW when it resolves the bundled
+  // fallback, and leaves them alone when you pass your own basemap.
+  center,
+  zoom,
   minZoom,
   maxZoom,
   maxBounds,
@@ -45,6 +55,8 @@ export default function MapCanvas({
   flyIn,
   interactive = true,
   dragRotate = false,
+  /** Show the bundled campus zones when falling back to the campus basemap. */
+  districts = true,
 
   // live data
   markers = [],
@@ -101,6 +113,10 @@ export default function MapCanvas({
       flyIn,
       interactive,
       dragRotate,
+      districts,
+      // Handed over at construction, not just through the effect below, so a
+      // map that already has zones never flashes the sample districts first.
+      zones,
     });
     engineRef.current = engine;
 

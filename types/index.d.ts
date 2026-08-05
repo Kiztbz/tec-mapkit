@@ -64,18 +64,31 @@ export interface Palette {
 
 export interface MapEngineOptions {
   container: HTMLElement;
-  /** MapLibre module. Falls back to `window.maplibregl`. */
+  /** MapLibre module. Falls back to `window.maplibregl`, then to importing
+   *  the `maplibre-gl` peer dependency. */
   maplibregl?: unknown;
   /** Full MapLibre style spec, or a URL to one. Overrides palette/basemap. */
   style?: object | string;
   palette?: keyof typeof PALETTES | Palette;
-  /** URL or inline GeoJSON for the basemap geometry. */
-  basemap?: string | object;
-  /** Attribution shown for `basemap`. Defaults to an OSM credit; pass `false`
-   *  only if your basemap isn't OpenStreetMap-derived. */
+  /** URL or inline GeoJSON for the basemap geometry. Omit it and the bundled
+   *  TEC campus basemap loads as a lazy chunk; pass `false` for a blank map. */
+  basemap?: string | object | false;
+  /** Attribution shown for `basemap`. Defaults to an OSM credit — the bundled
+   *  campus basemap is a real OSM extract, so this applies to it too; pass
+   *  `false` only if your basemap isn't OpenStreetMap-derived. */
   attribution?: string | false;
+  /** Zones applied before the first paint, so the map never shows the bundled
+   *  campus zones on its way to yours. Also settable via `setZones()`. */
+  zones?: GeoJSON.FeatureCollection | GeoJSON.Feature[];
+  /** Show the bundled campus zones when the campus basemap is the fallback.
+   *  Ignored once `zones` is supplied. Default `true`. */
+  districts?: boolean;
+  /** Defaults to the campus centre when the bundled basemap is the fallback,
+   *  `[0, 0]` otherwise. */
   center?: LngLat;
+  /** Defaults to `11.5` on the bundled campus basemap, `12` otherwise. */
   zoom?: number;
+  /** Defaults to the campus extract's own coverage on the bundled fallback. */
   minZoom?: number;
   maxZoom?: number;
   maxBounds?: [LngLat, LngLat];
@@ -94,6 +107,8 @@ export declare class MapEngine {
   constructor(options: MapEngineOptions);
   readonly map: unknown;
   readonly ready: boolean;
+  /** True once mount() has fallen back to the bundled campus basemap. */
+  readonly usingBundledCampus: boolean;
 
   /** Subscribe; returns an unsubscribe function. */
   on(event: 'ready', handler: (engine: MapEngine) => void): () => void;

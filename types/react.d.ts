@@ -11,16 +11,26 @@ import type {
 
 export interface MapCanvasProps {
   /* Construction — read once on mount. */
+  /** Defaults to the campus centre when the bundled basemap is the fallback,
+   *  `[0, 0]` otherwise. */
   center?: LngLat;
+  /** Defaults to `11.5` on the bundled campus basemap, `12` otherwise. */
   zoom?: number;
+  /** Defaults to the campus extract's own coverage on the bundled fallback. */
   minZoom?: number;
   maxZoom?: number;
   maxBounds?: [LngLat, LngLat];
   palette?: string | Palette;
-  basemap?: string | object;
-  /** Attribution for `basemap`. Defaults to an OSM credit — pass `false`
+  /** Omit it and the bundled TEC campus basemap loads as a lazy chunk; pass
+   *  `false` for a blank map. */
+  basemap?: string | object | false;
+  /** Attribution for `basemap`. Defaults to an OSM credit — the bundled campus
+   *  basemap is a real OSM extract, so this applies to it too — pass `false`
    *  only if your basemap isn't OpenStreetMap-derived. */
   attribution?: string | false;
+  /** Show the bundled campus zones when the campus basemap is the fallback.
+   *  Ignored once `zones` is supplied. Default `true`. */
+  districts?: boolean;
   /** Full MapLibre style spec or a style URL. Distinct from the CSS `style`. */
   mapStyle?: object | string;
   maplibregl?: unknown;

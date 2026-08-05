@@ -1,4 +1,5 @@
 import { createMapStyle } from './style.js';
+import { ensureBaseStyles } from './css.js';
 import { featureAtPoint } from './geo.js';
 import {
   createPinImage,
@@ -31,10 +32,19 @@ const EVENTS = [
  *
  * Owns a MapLibre instance and exposes a small imperative surface. It never
  * fetches product data: markers and zones arrive through `setMarkers()` and
- * `setZones()`, and both start empty.
+ * `setZones()`, and markers start empty.
+ *
+ * With no `basemap` and no `style` it falls back to the bundled TEC campus
+ * basemap and its zones, so a map with nothing configured still renders
+ * something real. Pass a `basemap` (or `basemap: false`) and that fallback is
+ * never loaded — see `_resolveBasemap()`.
  *
  * @example
- * const engine = new MapEngine({ container, center: [77.96, 30.40] });
+ * // Zero config: the bundled campus map + its zones.
+ * await new MapEngine({ container }).mount();
+ *
+ * @example
+ * const engine = new MapEngine({ container, basemap: '/city.geojson', center: [77.96, 30.40] });
  * await engine.mount();
  * engine.on('marker:click', m => console.log(m.id));
  * engine.setMarkers([{ id: 'a', lng: 77.9, lat: 30.4, label: 'Gate' }]);
@@ -48,8 +58,8 @@ export class MapEngine {
       palette = 'midnight',
       basemap,
       attribution,
-      center = [0, 0],
-      zoom = 12,
+      center,
+      zoom,
       minZoom,
       maxZoom,
       maxBounds,
@@ -62,21 +72,33 @@ export class MapEngine {
       categoryColors = {},
       categorySymbols = {},
       flyIn = null,
+      zones,
+      districts = true,
     } = options;
 
+    /*
+     * `center`/`zoom`/`minZoom`/`maxZoom`/`maxBounds` stay undefined here
+     * rather than taking a fixed default: what "unset" should mean depends on
+     * which basemap is in play, and that isn't known until mount() has
+     * resolved it. The bundled campus fallback wants its own framing; an
+     * arbitrary street extract just wants zoom 12 and no bounds clamp.
+     */
     this.options = {
       container, style, palette, basemap, attribution, center, zoom, minZoom, maxZoom,
       maxBounds, interactive, dragRotate, clustering, clusterRadius,
-      clusterMaxZoom, pinSize, categoryColors, categorySymbols, flyIn,
+      clusterMaxZoom, pinSize, categoryColors, categorySymbols, flyIn, districts,
     };
 
     this._gl = maplibregl || (typeof window !== 'undefined' ? window.maplibregl : null);
     this.map = null;
     this.ready = false;
+    /** True once mount() has fallen back to the bundled campus basemap. */
+    this.usingBundledCampus = false;
 
     this._listeners = new Map(EVENTS.map(e => [e, new Set()]));
     this._markers = [];
     this._zoneFeatures = [];
+    this._zonesSet = false;
     this._region = null;
     this._activeId = null;
     this._roadNetworkGeoJson = options.roadNetwork || null;
@@ -84,6 +106,9 @@ export class MapEngine {
     this._registeredIcons = new Set();
     this._userMarker = null;
     this._geoWatchId = null;
+    this._destroyed = false;
+
+    if (zones) this.setZones(zones);
   }
 
   /* ── events ─────────────────────────────────────────── */
@@ -108,19 +133,101 @@ export class MapEngine {
 
   /* ── lifecycle ──────────────────────────────────────── */
 
-  /** Create the MapLibre instance and install layers. Resolves once styled. */
-  mount() {
-    const o = this.options;
-    if (!this._gl) {
-      const err = new Error('[mapkit] maplibre-gl not found. Pass `maplibregl` or load it globally.');
-      this._emit('error', err);
-      return Promise.reject(err);
+  /**
+   * Locate MapLibre: the `maplibregl` option, then `window.maplibregl` (how a
+   * CDN `<script>` tag exposes it), then the peer dependency itself.
+   *
+   * The last step is what lets `npm install tec-mapkit maplibre-gl` be the
+   * whole setup. It's a dynamic import so bundlers emit it as a side chunk and
+   * so the failure — when maplibre-gl genuinely isn't installed — arrives as a
+   * catchable error with a fix in it, not a hard module-resolution crash at
+   * import time.
+   */
+  async _resolveMapLibre() {
+    if (this._gl) return this._gl;
+    if (typeof window !== 'undefined' && window.maplibregl) {
+      this._gl = window.maplibregl;
+      return this._gl;
     }
+    try {
+      const mod = await import('maplibre-gl');
+      this._gl = mod.default ?? mod;
+    } catch (cause) {
+      throw new Error(
+        '[mapkit] maplibre-gl not found. Run `npm install maplibre-gl`, or pass ' +
+        'the module as the `maplibregl` option if you load it some other way.',
+        { cause },
+      );
+    }
+    return this._gl;
+  }
+
+  /**
+   * Decide what the map is drawing before it is built.
+   *
+   * Nothing configured means the bundled TEC campus basemap and its zones —
+   * a fresh install renders the real map instead of an empty rectangle.
+   * `basemap: false` is the way to ask for a genuinely blank canvas, and any
+   * explicit `basemap` or `style` skips the import entirely, so the geometry
+   * is only ever fetched by maps that use it.
+   */
+  async _resolveBasemap() {
+    const o = this.options;
+    const wantsCampus = !o.style && o.basemap === undefined;
+
+    if (wantsCampus) {
+      try {
+        const mod = await import('./campus.js');
+        // Under CJS the namespace can arrive wrapped in `default`, depending on
+        // how the loader detected the module's named exports.
+        const campus = mod.campusBasemap ? mod : (mod.default ?? mod);
+        o.basemap = campus.campusBasemap;
+        if (o.center == null) o.center = campus.CAMPUS_VIEW.center;
+        if (o.zoom == null) o.zoom = campus.CAMPUS_VIEW.zoom;
+        if (o.minZoom == null) o.minZoom = campus.CAMPUS_VIEW.minZoom;
+        if (o.maxZoom == null) o.maxZoom = campus.CAMPUS_VIEW.maxZoom;
+        if (o.maxBounds == null) o.maxBounds = campus.CAMPUS_VIEW.maxBounds;
+        if (o.districts && !this._zonesSet) this.setZones(campus.campusDistricts);
+        this.usingBundledCampus = true;
+      } catch (cause) {
+        // Carry on with a blank basemap — but say so, because a blank map with
+        // no explanation is exactly the confusion this fallback exists to end.
+        this._emit('error', new Error(
+          '[mapkit] could not load the bundled campus basemap. Pass an explicit ' +
+          '`basemap`, or `basemap: false` for a deliberately blank map.',
+          { cause },
+        ));
+      }
+    }
+
+    if (o.center == null) o.center = [0, 0];
+    if (o.zoom == null) o.zoom = 12;
+  }
+
+  /** Create the MapLibre instance and install layers. Resolves once styled. */
+  async mount() {
+    const o = this.options;
     if (!o.container) {
       const err = new Error('[mapkit] `container` is required.');
       this._emit('error', err);
-      return Promise.reject(err);
+      throw err;
     }
+
+    try {
+      await this._resolveMapLibre();
+    } catch (err) {
+      this._emit('error', err);
+      throw err;
+    }
+
+    await this._resolveBasemap();
+
+    // destroy() may have been called while those awaits were outstanding —
+    // React strict mode does exactly this on every mount.
+    if (this._destroyed) return this;
+
+    ensureBaseStyles();
+    warnIfCollapsed(o.container);
 
     const style = o.style || createMapStyle({ palette: o.palette, basemap: o.basemap, attribution: o.attribution });
 
@@ -184,6 +291,7 @@ export class MapEngine {
 
   /** Tear down listeners, geolocation watch and the MapLibre instance. */
   destroy() {
+    this._destroyed = true;
     this.stopLocate();
     this._userMarker?.remove();
     this._userMarker = null;
@@ -423,10 +531,16 @@ export class MapEngine {
     return this;
   }
 
-  /** Set zone polygons from a FeatureCollection or bare feature array. */
+  /**
+   * Set zone polygons from a FeatureCollection or bare feature array.
+   *
+   * Calling this at all — including with `[]` — opts the map out of the
+   * campus zones the bundled fallback would otherwise supply.
+   */
   setZones(geojson) {
     const features = Array.isArray(geojson) ? geojson : (geojson?.features ?? []);
     this._zoneFeatures = features;
+    this._zonesSet = true;
     this._zoneSource()?.setData({ type: 'FeatureCollection', features });
     return this;
   }
@@ -546,6 +660,20 @@ export class MapEngine {
     }
     return this;
   }
+}
+
+/**
+ * A container with no height is the other classic "my map is invisible" cause —
+ * `<MapCanvas>` fills its parent, and a parent that never got a height gives it
+ * zero. MapLibre mounts happily into it and draws nothing, so say it out loud.
+ */
+function warnIfCollapsed(container) {
+  const rect = container?.getBoundingClientRect?.();
+  if (!rect || (rect.width >= 1 && rect.height >= 1)) return;
+  console.warn(
+    `[mapkit] the map container is ${Math.round(rect.width)}×${Math.round(rect.height)}px, ` +
+    'so nothing will be visible. Give it (or its parent) an explicit height.',
+  );
 }
 
 function defaultUserDot() {
