@@ -43,7 +43,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/core.test.mjs && node test/routing.test.mjs && node test/campus.test.mjs",
-    "prepublishOnly": "npm test && node build.mjs"
+    "prepublishOnly": "npm test && node build.mjs",
+    "demo": "npm --prefix demo run dev"
   },
   "peerDependencies": {
     "maplibre-gl": ">=3.0.0",
