@@ -6,7 +6,7 @@
  */
 import { markersToFeatureCollection, categoryColor, categorySymbol } from '../src/markers.js';
 import { pointInPolygon, featureAtPoint, boundsOf } from '../src/geo.js';
-import { createMapStyle, OSM_ATTRIBUTION } from '../src/style.js';
+import { createMapStyle, OSM_ATTRIBUTION, DEFAULT_GLYPHS } from '../src/style.js';
 import { PALETTES } from '../src/palette.js';
 
 let pass = 0, fail = 0;
@@ -64,6 +64,25 @@ const customAttrib = createMapStyle({ basemap: '/m.geojson', attribution: 'Custo
 ok('custom attribution string overrides the default', customAttrib.sources.basemap.attribution === 'Custom credit');
 ok('OSM_ATTRIBUTION mentions ODbL', OSM_ATTRIBUTION.includes('ODbL'));
 ok('OSM_ATTRIBUTION links to the copyright page', OSM_ATTRIBUTION.includes('openstreetmap.org/copyright'));
+
+console.log('glyphs (clustering validity):');
+/*
+ * Regression test for a real bug: clustering defaults to true, which adds a
+ * `text-field` layer for the cluster-count numbers. MapLibre rejects any
+ * `text-field` layer at addLayer() time if the style has no `glyphs` URL —
+ * and since that addLayer() call happens synchronously inside the map's
+ * 'load' handler, before the handler marks the engine ready, a missing
+ * glyphs URL doesn't just break the count labels — it silently stops
+ * mount() from ever resolving, for every consumer using default clustering.
+ */
+ok('style always carries a glyphs URL by default', bare.glyphs === DEFAULT_GLYPHS);
+ok('...even without a basemap (clustering does not depend on one)', typeof bare.glyphs === 'string');
+const noGlyphs = createMapStyle({ glyphs: false });
+ok('glyphs:false omits the field entirely', !('glyphs' in noGlyphs));
+const customGlyphs = createMapStyle({ glyphs: 'https://fonts.example.com/{fontstack}/{range}.pbf' });
+ok('custom glyphs URL overrides the default', customGlyphs.glyphs === 'https://fonts.example.com/{fontstack}/{range}.pbf');
+ok('DEFAULT_GLYPHS is a valid MapLibre template (has {fontstack} and {range})',
+  DEFAULT_GLYPHS.includes('{fontstack}') && DEFAULT_GLYPHS.includes('{range}'));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

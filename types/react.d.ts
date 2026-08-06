@@ -28,6 +28,10 @@ export interface MapCanvasProps {
    *  basemap is a real OSM extract, so this applies to it too — pass `false`
    *  only if your basemap isn't OpenStreetMap-derived. */
   attribution?: string | false;
+  /** Glyph PBF URL template for `text-field` layers (cluster-count numbers).
+   *  Defaults to a free public font server; pass `false` only alongside
+   *  `clustering={false}`. */
+  glyphs?: string | false;
   /** Show the bundled campus zones when the campus basemap is the fallback.
    *  Ignored once `zones` is supplied. Default `true`. */
   districts?: boolean;

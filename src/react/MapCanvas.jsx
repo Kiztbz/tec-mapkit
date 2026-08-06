@@ -43,6 +43,9 @@ export default function MapCanvas({
   /** Attribution for `basemap`. Defaults to an OSM credit — pass `false`
    *  only if your basemap isn't OpenStreetMap-derived. */
   attribution,
+  /** Glyph PBF URL for `text-field` layers (cluster-count numbers). Defaults
+   *  to a free public font server; pass `false` only alongside `clustering={false}`. */
+  glyphs,
   /** Full MapLibre style spec. Overrides `palette`/`basemap`.
    *  Named `mapStyle` so it never collides with the container's CSS `style`. */
   mapStyle,
@@ -100,6 +103,7 @@ export default function MapCanvas({
       palette,
       basemap,
       attribution,
+      glyphs,
       center,
       zoom,
       minZoom,

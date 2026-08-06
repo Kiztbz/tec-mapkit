@@ -58,6 +58,7 @@ export class MapEngine {
       palette = 'midnight',
       basemap,
       attribution,
+      glyphs,
       center,
       zoom,
       minZoom,
@@ -84,7 +85,7 @@ export class MapEngine {
      * arbitrary street extract just wants zoom 12 and no bounds clamp.
      */
     this.options = {
-      container, style, palette, basemap, attribution, center, zoom, minZoom, maxZoom,
+      container, style, palette, basemap, attribution, glyphs, center, zoom, minZoom, maxZoom,
       maxBounds, interactive, dragRotate, clustering, clusterRadius,
       clusterMaxZoom, pinSize, categoryColors, categorySymbols, flyIn, districts,
     };
@@ -229,7 +230,7 @@ export class MapEngine {
     ensureBaseStyles();
     warnIfCollapsed(o.container);
 
-    const style = o.style || createMapStyle({ palette: o.palette, basemap: o.basemap, attribution: o.attribution });
+    const style = o.style || createMapStyle({ palette: o.palette, basemap: o.basemap, attribution: o.attribution, glyphs: o.glyphs });
 
     this.map = new this._gl.Map({
       container: o.container,
@@ -248,6 +249,13 @@ export class MapEngine {
       touchPitch: o.dragRotate,
       scrollZoom: { around: 'center' },
     });
+
+    // Without this, a MapLibre-internal failure (an invalid layer, a source
+    // that fails to load) is invisible — no console output, no rejected
+    // promise, `onError` never called. `mount()`'s own promise only resolves
+    // on 'load', so a style/layer error before then just hangs forever with
+    // no signal. Surfacing it here is what makes that debuggable instead.
+    this.map.on('error', (e) => this._emit('error', e?.error ?? e));
 
     return new Promise((resolve) => {
       this.map.on('load', () => {

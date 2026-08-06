@@ -25,6 +25,17 @@ export default defineConfig({
      */
     preserveSymlinks: true,
   },
+  optimizeDeps: {
+    /*
+     * Without this, Vite pre-bundles tec-mapkit into .vite/deps once at
+     * server startup and then serves that frozen copy — so rebuilding
+     * ../dist during development never reaches the browser until the cache
+     * is manually cleared. A real npm install doesn't hit this (nothing
+     * rebuilds node_modules/tec-mapkit/dist under a consumer's feet), so
+     * this exclusion is specific to developing inside this monorepo.
+     */
+    exclude: ['tec-mapkit'],
+  },
   server: {
     port: Number(process.env.PORT) || 5173,
   },

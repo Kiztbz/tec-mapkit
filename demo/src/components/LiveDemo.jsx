@@ -77,6 +77,12 @@ export default function LiveDemo() {
               style={{ position: 'absolute', inset: 0 }}
               maplibregl={maplibregl}
               markers={SAMPLE_MARKERS}
+              /* The bundled campus map's default zoom (11.5) sits below
+               * clustering's minzoom (14) for individual pins — five markers
+               * would render as one cluster circle a visitor has to zoom
+               * into before ever seeing a click payload. Five pins is small
+               * enough that clustering isn't the point of this demo. */
+              clustering={false}
               activeMarkerId={clicked?.id ?? null}
               onMarkerClick={(m) => setClicked(m)}
               onReady={onReady}

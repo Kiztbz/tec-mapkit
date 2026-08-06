@@ -17,6 +17,26 @@ export const OSM_ATTRIBUTION =
   'Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors, ODbL';
 
 /**
+ * Glyph (font) PBF source for `text-field` layers — currently only the
+ * cluster-count numbers (see engine.js `_installLayers()`).
+ *
+ * A MapLibre style with *any* `text-field` layer is invalid without a
+ * `glyphs` URL template — there's no client-side font rasterization
+ * fallback, glyphs always come from pre-rendered SDF PBFs. Without one,
+ * `map.addLayer()` rejects the cluster-count layer at validation time, which
+ * — because layer installation runs synchronously inside the map's `load`
+ * handler, before the handler flips the engine to ready — silently stops
+ * `mount()` from ever resolving. Clustering defaults to `true`, so this
+ * needs a real default, not just an escape hatch.
+ *
+ * Points at MapLibre's own free, no-auth demo font server rather than one
+ * we'd have to run. Pass `glyphs: false` to omit text-field layers' glyphs
+ * entirely (only sensible if you also disable clustering), or a URL to
+ * self-host glyph PBFs instead.
+ */
+export const DEFAULT_GLYPHS = 'https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf';
+
+/**
  * Build a MapLibre style spec from a palette and a basemap source.
  *
  * The basemap is whatever GeoJSON of OSM-shaped features you have — the layer
@@ -31,6 +51,9 @@ export const OSM_ATTRIBUTION =
  * @param {string|false} [opts.attribution] Attribution text shown for the basemap
  *   source. Defaults to the OSM credit; pass `false` to omit it (only if your
  *   basemap isn't OSM-derived), or a string to use different wording.
+ * @param {string|false} [opts.glyphs] Glyph PBF URL template for `text-field`
+ *   layers (the cluster-count numbers). Defaults to a free public font
+ *   server; pass `false` only if you've also turned clustering off.
  * @returns {object} MapLibre style specification.
  */
 export function createMapStyle(opts = {}) {
@@ -40,6 +63,7 @@ export function createMapStyle(opts = {}) {
     sources = {},
     layers = [],
     attribution = OSM_ATTRIBUTION,
+    glyphs = DEFAULT_GLYPHS,
   } = opts;
 
   const p = typeof palette === 'string' ? (PALETTES[palette] || PALETTES[DEFAULT_PALETTE]) : palette;
@@ -156,5 +180,6 @@ export function createMapStyle(opts = {}) {
     version: 8,
     sources: baseSources,
     layers: [...baseLayers, ...layers],
+    ...(glyphs !== false ? { glyphs } : {}),
   };
 }

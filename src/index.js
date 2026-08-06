@@ -6,7 +6,7 @@
  */
 
 export { MapEngine, LAYER_IDS, SOURCE_IDS } from './engine.js';
-export { createMapStyle, OSM_ATTRIBUTION } from './style.js';
+export { createMapStyle, OSM_ATTRIBUTION, DEFAULT_GLYPHS } from './style.js';
 export { PALETTES, DEFAULT_PALETTE, midnight, slate, daylight } from './palette.js';
 export {
   createPinImage,

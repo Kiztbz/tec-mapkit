@@ -77,6 +77,11 @@ export interface MapEngineOptions {
    *  campus basemap is a real OSM extract, so this applies to it too; pass
    *  `false` only if your basemap isn't OpenStreetMap-derived. */
   attribution?: string | false;
+  /** Glyph PBF URL template for `text-field` layers (cluster-count numbers).
+   *  Defaults to a free public font server; pass `false` only alongside
+   *  `clustering: false` — a symbol layer using `text-field` with no glyphs
+   *  source fails MapLibre's style validation. */
+  glyphs?: string | false;
   /** Zones applied before the first paint, so the map never shows the bundled
    *  campus zones on its way to yours. Also settable via `setZones()`. */
   zones?: GeoJSON.FeatureCollection | GeoJSON.Feature[];
@@ -153,12 +158,16 @@ export declare function createMapStyle(opts?: {
   palette?: string | Palette;
   basemap?: string | object;
   attribution?: string | false;
+  glyphs?: string | false;
   sources?: Record<string, unknown>;
   layers?: unknown[];
 }): object;
 
 /** Default OSM attribution text baked into a `basemap` source. */
 export declare const OSM_ATTRIBUTION: string;
+
+/** Default glyph PBF URL template — MapLibre's free public font server. */
+export declare const DEFAULT_GLYPHS: string;
 
 export declare const PALETTES: Record<'midnight' | 'slate' | 'daylight', Palette>;
 export declare const DEFAULT_PALETTE: string;
