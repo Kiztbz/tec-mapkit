@@ -2,10 +2,17 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "tec-mapkit-demo",
+      "name": "tec-mapkit-site",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "demo"],
+      "runtimeArgs": ["run", "dev"],
       "port": 5173,
+      "autoPort": true
+    },
+    {
+      "name": "tec-mapkit-admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "admin"],
+      "port": 5174,
       "autoPort": true
     }
   ]

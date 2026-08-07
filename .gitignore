@@ -8,3 +8,4 @@ dist/
 
 # npm auth token — must never be committed
 .npmrc
+.tmp-claude/

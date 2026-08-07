@@ -1,0 +1,13 @@
+[
+  {
+    "name": "Food Outlet",
+    "category": "Restaurant",
+    "lng": 77.968851,
+    "lat": 30.407764,
+    "address": "Doon Scholar Road",
+    "phone": "123456789",
+    "website": "bhook.food",
+    "rating": 4,
+    "id": "food-outlet"
+  }
+]

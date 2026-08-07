@@ -1,0 +1,21 @@
+{
+  "name": "tec-mapkit-admin",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Local-only authoring tool for the campus's districts and businesses. Never deployed — see README.md.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "echo 'tec-mapkit-admin is a local-only tool and is never built or deployed — see README.md' && exit 1"
+  },
+  "dependencies": {
+    "maplibre-gl": "^4.7.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tec-mapkit": "^1.1.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  }
+}

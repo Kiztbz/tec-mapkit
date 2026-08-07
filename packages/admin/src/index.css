@@ -1,0 +1,183 @@
+:root {
+  --bg: #0d0d10;
+  --panel: #161619;
+  --border: #2a2a30;
+  --ink: #eee;
+  --ink-dim: #999;
+  --accent: #2DE2E6;
+  --danger: #FF4D6D;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; padding: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.admin-shell {
+  display: flex;
+  height: 100vh;
+}
+
+.admin-map {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+/* MapCanvas fills its parent via height:100% — see its own docs. A CSS Grid
+   row here would auto-size to its content's height, which is itself trying
+   to inherit from the row — 0px both ways. Flex's stretch (the default
+   align-items) resolves that circularity reliably; grid's implicit-row
+   sizing did not, in practice — see the "32×0px" warning tec-mapkit itself
+   logs for exactly this.
+   :first-child, not a bare `> div` — the mode banner below is also a direct
+   child of .admin-map, and a bare selector stretched *it* to height:100%
+   too. Positioned absolute with z-index:10, that invisibly covered the
+   entire map with an element eating every click, even though only its
+   top strip of text was ever visible — "the map renders but nothing I
+   click on it does anything," with no console error to point at it. */
+.admin-map > div:first-child { height: 100%; }
+
+/* Draw/place modes: the map is waiting for a click that means something
+   different than "pan" — a crosshair says so before the click happens,
+   instead of the map just quietly behaving differently than usual.
+   !important because MapLibre sets the canvas's cursor inline (its own
+   hover handlers for pins/zones toggle it directly), which would otherwise
+   win over a plain class rule. */
+.admin-map.is-picking canvas { cursor: crosshair !important; }
+
+.mode-banner {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: rgba(20, 20, 24, 0.95);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.mode-banner button { margin-left: auto; }
+
+.admin-panel {
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+}
+.admin-panel h1 { font-size: 15px; margin: 0 0 4px; }
+.admin-panel header p { margin: 0; }
+
+.dim { color: var(--ink-dim); }
+
+.save-status {
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.save-status.saving { background: rgba(255, 255, 255, 0.06); color: var(--ink-dim); }
+.save-status.saved { background: rgba(45, 226, 230, 0.12); color: var(--accent); }
+.save-status.error { background: rgba(255, 77, 109, 0.12); color: var(--danger); }
+
+.tabs { display: flex; gap: 6px; }
+.tabs button {
+  flex: 1;
+  padding: 8px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--ink-dim);
+  cursor: pointer;
+}
+.tabs button.active { border-color: var(--accent); color: var(--ink); }
+
+button {
+  font: inherit;
+  color: var(--ink);
+  background: #24242a;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary { background: var(--accent); color: #0d0d10; border-color: var(--accent); font-weight: 600; }
+button.secondary { background: transparent; }
+button.danger { color: var(--danger); }
+
+.entity-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.entity-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.entity-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entity-sub { font-size: 11px; }
+.swatch { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+.admin-panel footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.admin-panel footer pre {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  background: #000;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  overflow-x: auto;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 320px;
+  bottom: 0;
+  width: 300px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  box-shadow: -12px 0 32px rgba(0, 0, 0, 0.4);
+  overflow-y: auto;
+}
+.drawer h2 { font-size: 14px; margin: 0; }
+.drawer label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-dim); }
+.drawer input, .drawer textarea {
+  font: inherit;
+  color: var(--ink);
+  background: #0d0d10;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.drawer input[type="color"] { padding: 2px; height: 30px; }
+.coord-row { display: flex; gap: 8px; }
+.coord-row label { flex: 1; }
+.drawer-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
+
+@media (max-width: 800px) {
+  .admin-shell { flex-direction: column; }
+  .admin-panel { width: auto; border-left: none; border-top: 1px solid var(--border); max-height: 40vh; }
+  .drawer { right: 0; width: 100%; }
+}

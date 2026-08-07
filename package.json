@@ -1,70 +1,19 @@
 {
-  "name": "tec-mapkit",
-  "version": "1.1.0",
-  "description": "Embeddable dark-themed vector map engine. Works on install — ships the TEC campus basemap and its zones. Framework-agnostic core with a React binding, pluggable basemaps, clustered marker layers, zone overlays, and road-network distance/time routing.",
-  "type": "module",
+  "name": "tec-mapkit-workspace",
+  "private": true,
+  "description": "Monorepo root. The published library lives in packages/mapkit; site/ is its public site, which consumes that package as a dependency rather than reaching into its source; packages/admin is a local-only tool for authoring the campus's districts and businesses, never deployed.",
   "license": "MIT",
-  "author": "Kiztbz",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Kiztbz/TEC.git",
-    "directory": "packages/mapkit"
-  },
-  "homepage": "https://github.com/Kiztbz/TEC/tree/main/packages/mapkit#readme",
-  "bugs": {
-    "url": "https://github.com/Kiztbz/TEC/issues"
-  },
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    },
-    "./react": {
-      "types": "./dist/react.d.ts",
-      "import": "./dist/react.js",
-      "require": "./dist/react.cjs"
-    },
-    "./campus": {
-      "types": "./dist/campus.d.ts",
-      "import": "./dist/campus.js",
-      "require": "./dist/campus.cjs"
-    },
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "dist",
-    "README.md",
-    "LICENSE"
+  "workspaces": [
+    "packages/mapkit",
+    "packages/admin",
+    "site"
   ],
   "scripts": {
-    "build": "node build.mjs",
-    "test": "node test/core.test.mjs && node test/routing.test.mjs && node test/campus.test.mjs",
-    "prepublishOnly": "npm test && node build.mjs",
-    "demo": "npm --prefix demo run dev"
-  },
-  "peerDependencies": {
-    "maplibre-gl": ">=3.0.0",
-    "react": ">=17"
-  },
-  "peerDependenciesMeta": {
-    "maplibre-gl": {
-      "optional": true
-    },
-    "react": {
-      "optional": true
-    }
-  },
-  "keywords": [
-    "map",
-    "maplibre",
-    "vector-map",
-    "geojson",
-    "clustering",
-    "dark-map"
-  ],
-  "sideEffects": false
+    "build": "npm run build --workspace tec-mapkit",
+    "test": "npm run test --workspace tec-mapkit",
+    "dev": "npm run dev --workspace tec-mapkit-site",
+    "build:site": "npm run build --workspace tec-mapkit-site",
+    "preview": "npm run preview --workspace tec-mapkit-site",
+    "admin": "npm run dev --workspace tec-mapkit-admin"
+  }
 }

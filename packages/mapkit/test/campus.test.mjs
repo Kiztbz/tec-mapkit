@@ -1,0 +1,393 @@
+/**
+ * node test/campus.test.mjs
+ *
+ * The bundled TEC campus basemap, its zones, and the zero-config resolution
+ * that ties them together.
+ */
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { campusBasemap, campusDistricts, campusBusinesses, CAMPUS_VIEW, CAMPUS_BOUNDS } from '../src/campus.js';
+import { markersToFeatureCollection } from '../src/markers.js';
+import { createMapStyle, OSM_ATTRIBUTION } from '../src/style.js';
+import { buildRoadGraph, findRoute } from '../src/routing.js';
+import { MapEngine } from '../src/engine.js';
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra = '') => {
+  if (cond) { pass++; console.log('  PASS', name); }
+  else { fail++; console.log('  FAIL', name, extra); }
+};
+
+console.log('campus basemap:');
+ok('is a FeatureCollection', campusBasemap.type === 'FeatureCollection');
+ok('carries real feature volume', campusBasemap.features.length > 800, String(campusBasemap.features.length));
+
+/*
+ * The whole point of the clip: the source extract is the entire Doon Valley
+ * and shipping it made first paint unusable. This is a size ceiling, not a
+ * detail — if a regenerate ever silently widens the coverage, the bundle goes
+ * back to megabytes and nothing else in the suite would notice.
+ */
+const basemapBytes = Buffer.byteLength(JSON.stringify(campusBasemap));
+ok('basemap stays small enough to load instantly', basemapBytes < 600_000, `${(basemapBytes / 1024).toFixed(0)} KB`);
+
+const RENDERABLE_TAGS = ['landuse', 'natural', 'leisure', 'waterway', 'highway'];
+const untagged = campusBasemap.features.filter(f => !RENDERABLE_TAGS.some(k => k in f.properties));
+ok('every feature carries a tag style.js actually renders', untagged.length === 0, String(untagged.length));
+
+const ALLOWED_PROPS = new Set(['landuse', 'natural', 'leisure', 'waterway', 'highway', 'oneway']);
+const strayProps = campusBasemap.features.filter(
+  f => Object.keys(f.properties).some(k => !ALLOWED_PROPS.has(k)),
+);
+ok('unused OSM columns were stripped (address, phone, wikidata, ...)', strayProps.length === 0, String(strayProps.length));
+
+const withPoints = campusBasemap.features.some(f => f.geometry.type === 'Point');
+ok('Points dropped — style.js has no layer that renders them', !withPoints);
+
+let coords = 0, offGlobe = 0, openRings = 0;
+const eachRing = (geometry) => {
+  if (geometry.type === 'LineString' || geometry.type === 'MultiLineString') {
+    const lines = geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+    for (const line of lines) for (const [lng, lat] of line) {
+      coords++;
+      if (!Number.isFinite(lng) || !Number.isFinite(lat)) offGlobe++;
+    }
+    return;
+  }
+  const polys = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  for (const rings of polys) for (const ring of rings) {
+    if (ring.length < 4) openRings++;
+    const [fx, fy] = ring[0];
+    const [lx, ly] = ring[ring.length - 1];
+    if (fx !== lx || fy !== ly) openRings++;
+    for (const [lng, lat] of ring) {
+      coords++;
+      if (!Number.isFinite(lng) || !Number.isFinite(lat)) offGlobe++;
+    }
+  }
+};
+campusBasemap.features.forEach(f => eachRing(f.geometry));
+ok('all coordinates are finite', offGlobe === 0, `${offGlobe} of ${coords}`);
+ok('every polygon ring is closed', openRings === 0, String(openRings));
+
+/* Everything is confined to the clip box: lines are split at it, areas are
+ * clamped to it. The small margin absorbs the one legitimate overshoot —
+ * a line keeps the first vertex past the boundary so roads reach the map's
+ * edge instead of visibly retreating from it. */
+let w = 180, s = 90, e = -180, n = -90;
+for (const f of campusBasemap.features) {
+  const visit = ([lng, lat]) => { if (lng < w) w = lng; if (lng > e) e = lng; if (lat < s) s = lat; if (lat > n) n = lat; };
+  const walk = (c) => (typeof c[0] === 'number' ? visit(c) : c.forEach(walk));
+  walk(f.geometry.coordinates);
+}
+const [[bw, bs], [be, bn]] = CAMPUS_BOUNDS;
+const MARGIN = 0.05;
+ok('geometry stays within the clip box (plus whole-polygon margin)',
+  w > bw - MARGIN && e < be + MARGIN && s > bs - MARGIN && n < bn + MARGIN,
+  JSON.stringify([w, s, e, n]));
+
+ok('CAMPUS_VIEW clamps the camera to exactly the clipped coverage',
+  CAMPUS_VIEW.maxBounds === CAMPUS_BOUNDS);
+/* A viewport wider than the data frames the clip boundary itself, which reads
+ * as the map ending rather than as a campus map. */
+ok('minZoom keeps the viewport inside the data', CAMPUS_VIEW.minZoom >= 12, String(CAMPUS_VIEW.minZoom));
+
+const generated = await readFile(fileURLToPath(new URL('../src/campus/basemap.js', import.meta.url)));
+ok('generated module is small enough to parse instantly', generated.length < 700_000, `${(generated.length / 1024).toFixed(0)} KB`);
+
+console.log('campus districts:');
+/*
+ * Districts/businesses are authored through the admin app and regenerated by
+ * gen-overlays.mjs (see packages/admin) — they are not a fixed bundled seed
+ * set, so these tests assert the *shape* of whatever's currently authored,
+ * not specific names/counts/prose from any one dataset.
+ */
+ok('every district has a name', campusDistricts.features.every(f => typeof f.properties.name === 'string' && f.properties.name.length > 0));
+ok('every zone is coloured', campusDistricts.features.every(f => /^#[0-9A-Fa-f]{6}$/.test(f.properties.color)));
+ok('every zone has an accent for the outline', campusDistricts.features.every(f => /^#[0-9A-Fa-f]{6}$/.test(f.properties.accent)));
+ok('every district polygon ring is closed', campusDistricts.features.every(f => {
+  const ring = f.geometry.coordinates[0];
+  const [fx, fy] = ring[0];
+  const [lx, ly] = ring[ring.length - 1];
+  return fx === lx && fy === ly;
+}));
+
+console.log('campus businesses:');
+ok('is an array', Array.isArray(campusBusinesses));
+ok('every business is named and located',
+  campusBusinesses.every(b => typeof b.name === 'string' && b.name.length > 0
+    && Number.isFinite(b.lng) && Number.isFinite(b.lat)));
+ok('every business has a stable id', campusBusinesses.every(b => typeof b.id === 'string' && b.id.length > 0));
+ok('business ids are unique', new Set(campusBusinesses.map(b => b.id)).size === campusBusinesses.length);
+ok('businesses fall inside the campus bounds clamp',
+  campusBusinesses.every(b => {
+    const [[w, s], [e, n]] = CAMPUS_VIEW.maxBounds;
+    return b.lng >= w && b.lng <= e && b.lat >= s && b.lat <= n;
+  }));
+/* Businesses are handed straight to markers/setMarkers — this is the same
+ * normaliser those call, so it's the real contract, not an assumption about
+ * the data's shape. */
+const businessFc = markersToFeatureCollection(campusBusinesses);
+ok('every business survives marker normalisation (valid lng/lat)',
+  businessFc.features.length === campusBusinesses.length,
+  `${businessFc.features.length} of ${campusBusinesses.length}`);
+ok('extra business fields (address/phone/website/rating) round-trip via meta',
+  businessFc.features.every(f => {
+    const meta = JSON.parse(f.properties.meta);
+    return 'address' in meta || 'phone' in meta || 'website' in meta || 'rating' in meta;
+  }));
+
+console.log('campus basemap doubles as a road network:');
+const graph = buildRoadGraph(campusBasemap);
+ok('graph has nodes', graph.nodes.size > 100, String(graph.nodes.size));
+const from = CAMPUS_VIEW.center;
+const to = [from[0] + 0.01, from[1] + 0.01];
+const route = findRoute(graph, from, to);
+ok('a route between two nearby campus points resolves', route !== null && route.distanceMeters > 0,
+  route ? `${route.distanceMeters.toFixed(0)}m` : 'null');
+
+/*
+ * Regression test for a bug that made directions silently useless.
+ *
+ * routing.js keys graph nodes on the coordinate, so two ways connect only if
+ * they share an exact vertex. Douglas-Peucker is free to drop any interior
+ * vertex — including the one where a side street meets a main road. Simplify
+ * each way in isolation and every intersection quietly comes apart: the map
+ * still draws every road, nothing errors, and routing just starts returning
+ * null. Naive simplification shattered this extract into 993 components
+ * (largest 659 of 5559 nodes); gen-basemap.mjs now holds shared vertices in
+ * place and the largest component covers ~75%.
+ *
+ * Asserting on connectivity rather than on the generator's internals is what
+ * makes this catch the failure however it gets reintroduced.
+ */
+const components = [];
+const visited = new Set();
+for (const id of graph.nodes.keys()) {
+  if (visited.has(id)) continue;
+  let size = 0;
+  const stack = [id];
+  while (stack.length) {
+    const node = stack.pop();
+    if (visited.has(node)) continue;
+    visited.add(node);
+    size++;
+    for (const edge of graph.adjacency.get(node) ?? []) if (!visited.has(edge.to)) stack.push(edge.to);
+  }
+  components.push(size);
+}
+components.sort((a, b) => b - a);
+const largestShare = components[0] / graph.nodes.size;
+ok('simplification preserved junctions — the road network is still connected',
+  largestShare > 0.5, `largest component ${(largestShare * 100).toFixed(1)}% of ${graph.nodes.size} nodes`);
+ok('...and did not shatter into hundreds of islands',
+  components.length < 150, `${components.length} components`);
+
+console.log('style layers:');
+const style = createMapStyle({ basemap: campusBasemap });
+ok('style is valid with real campus geometry', style.version === 8 && style.layers.length > 10);
+ok('OSM attribution applies — this is a real OSM extract', style.sources.basemap.attribution === OSM_ATTRIBUTION);
+
+console.log('zero-config resolution:');
+const container = {};
+
+const auto = new MapEngine({ container });
+await auto._resolveBasemap();
+ok('no basemap -> bundled campus basemap', auto.options.basemap === campusBasemap);
+ok('flagged as using the bundled campus', auto.usingBundledCampus === true);
+ok('campus-scale default zoom', auto.options.zoom === CAMPUS_VIEW.zoom, String(auto.options.zoom));
+ok('campus-scale default centre', auto.options.center === CAMPUS_VIEW.center);
+ok('min/max zoom clamp applied', auto.options.minZoom === CAMPUS_VIEW.minZoom && auto.options.maxZoom === CAMPUS_VIEW.maxZoom);
+ok('maxBounds clamp applied', auto.options.maxBounds === CAMPUS_VIEW.maxBounds);
+ok('campus zones applied', auto._zoneFeatures.length === campusDistricts.features.length);
+ok('campus businesses applied as markers', auto._markers === campusBusinesses);
+/*
+ * Regression test for a real bug: clustering's minzoom for individual pins
+ * is clusterMaxZoom (14 by default) — below that, points render only as
+ * cluster circles. Auto-populated businesses with clustering left on would be
+ * invisible on first paint: you'd place a pin, see nothing happen, and
+ * reasonably conclude the feature was broken — the save/render pipeline was
+ * fine, the pins were just never drawn at the zoom they appeared at.
+ */
+ok('clustering defaults to OFF when businesses auto-populate — otherwise they render invisible below zoom 14',
+  auto.options.clustering === false, String(auto.options.clustering));
+
+/* Directions have to work with no setup: the shipped basemap *is* the road
+ * network, so nothing should have to hand it back to the engine. */
+ok('road network auto-wires to the shipped basemap', auto._roadNetworkGeoJson === campusBasemap);
+const autoRoute = auto.route([77.9689, 30.4078], [77.9700, 30.4150]);
+ok('route() works with no setRoadNetwork() call',
+  autoRoute !== null && autoRoute.distanceMeters > 0,
+  autoRoute ? `${autoRoute.distanceMeters.toFixed(0)}m` : 'null');
+ok('...and returns a drawable path', Array.isArray(autoRoute?.path) && autoRoute.path.length > 1,
+  String(autoRoute?.path?.length));
+ok('unreachable endpoints return null rather than throwing',
+  auto.route([77.9689, 30.4078], [10, 10]) === null);
+
+console.log('route endpoints (getLocations):');
+const locations = auto.getLocations();
+ok('every shipped business and district is offered as an endpoint',
+  locations.length === campusBusinesses.length + campusDistricts.features.length,
+  `${locations.length} for ${campusBusinesses.length} businesses + ${campusDistricts.features.length} districts`);
+ok('every location is named and finite',
+  locations.every(l => typeof l.name === 'string' && l.name.length > 0
+    && Number.isFinite(l.lng) && Number.isFinite(l.lat)));
+ok('locations are tagged by kind', locations.every(l => l.kind === 'business' || l.kind === 'district'));
+/* A district is an area; its endpoint is the centroid of its ring. An
+ * average-of-vertices centroid can fall outside a concave polygon, so this
+ * asserts the shoelace one actually lands within the shape's own bbox. */
+for (const d of campusDistricts.features) {
+  const loc = locations.find(l => l.kind === 'district' && l.name === d.properties.name);
+  if (!loc) continue;
+  const ring = d.geometry.coordinates[0];
+  const lngs = ring.map(c => c[0]), lats = ring.map(c => c[1]);
+  ok(`district "${d.properties.name}" centroid lands inside its own bbox`,
+    loc.lng >= Math.min(...lngs) && loc.lng <= Math.max(...lngs)
+    && loc.lat >= Math.min(...lats) && loc.lat <= Math.max(...lats));
+}
+ok('every location is routable to every other',
+  locations.length < 2 || locations.slice(1).every(l => auto.route([locations[0].lng, locations[0].lat], [l.lng, l.lat]) !== null),
+  'a listed destination with no route is a dead entry in the directions panel');
+
+const blank = new MapEngine({ container, basemap: false });
+await blank._resolveBasemap();
+ok('basemap:false stays blank', blank.options.basemap === false && blank.usingBundledCampus === false);
+ok('blank map keeps the street-scale defaults', blank.options.zoom === 12 && blank.options.center[0] === 0);
+ok('blank map gets no bounds clamp', blank.options.maxBounds === undefined);
+ok('blank map gets no businesses either', blank._markers.length === 0);
+ok('...and keeps the ordinary clustering default (true) since nothing was auto-populated',
+  blank.options.clustering === true);
+
+const explicit = new MapEngine({ container, basemap: '/city.geojson' });
+await explicit._resolveBasemap();
+ok('explicit basemap is left alone', explicit.options.basemap === '/city.geojson');
+ok('explicit basemap gets no districts', explicit._zoneFeatures.length === 0);
+ok('explicit basemap gets no businesses', explicit._markers.length === 0);
+ok('explicit basemap keeps zoom 12, no bounds clamp', explicit.options.zoom === 12 && explicit.options.maxBounds === undefined);
+ok('explicit basemap keeps clustering on', explicit.options.clustering === true);
+
+const noBizClustering = new MapEngine({ container, businesses: false });
+await noBizClustering._resolveBasemap();
+ok('businesses:false -> nothing auto-populated -> ordinary clustering default (true)',
+  noBizClustering.options.clustering === true);
+
+const ownMarkersClustering = new MapEngine({ container, markers: [{ id: 'x', lng: 0, lat: 0 }] });
+await ownMarkersClustering._resolveBasemap();
+ok("caller's own markers on the bundled fallback -> clustering stays on (only the auto-populate path turns it off)",
+  ownMarkersClustering.options.clustering === true);
+
+const forcedClustering = new MapEngine({ container, clustering: true });
+await forcedClustering._resolveBasemap();
+ok('an explicit clustering:true is never overridden, even with businesses auto-populating',
+  forcedClustering.options.clustering === true && forcedClustering._markers === campusBusinesses);
+
+const opted = new MapEngine({ container, districts: false });
+await opted._resolveBasemap();
+ok('districts:false keeps the campus map but drops the zones',
+  opted.usingBundledCampus === true && opted._zoneFeatures.length === 0);
+
+const noBiz = new MapEngine({ container, businesses: false });
+await noBiz._resolveBasemap();
+ok('businesses:false keeps the campus map but drops the businesses',
+  noBiz.usingBundledCampus === true && noBiz._markers.length === 0);
+
+const owned = new MapEngine({ container, zones: [] });
+await owned._resolveBasemap();
+ok('an explicit empty zones list suppresses the bundled ones', owned._zoneFeatures.length === 0);
+
+const ownedMarkers = new MapEngine({ container, markers: [] });
+await ownedMarkers._resolveBasemap();
+ok('an explicit empty markers list suppresses the bundled businesses', ownedMarkers._markers.length === 0);
+
+const zoned = new MapEngine({ container, zones: campusDistricts.features.slice(0, 1) });
+await zoned._resolveBasemap();
+ok('caller zones survive the fallback', zoned._zoneFeatures.length === 1);
+
+const marked = new MapEngine({ container, markers: [{ id: 'x', lng: 0, lat: 0, label: 'Custom' }] });
+await marked._resolveBasemap();
+ok('caller markers survive the fallback', marked._markers.length === 1 && marked._markers[0].id === 'x');
+
+/* No basemap given, so the campus fallback still triggers — but only the
+ * camera fields left unset get filled in from CAMPUS_VIEW. */
+const framed = new MapEngine({ container, zoom: 5, center: [10, 10] });
+await framed._resolveBasemap();
+ok('explicit zoom/center are never overridden', framed.options.zoom === 5 && framed.options.center[0] === 10);
+ok('...but unset camera fields still pick up the campus clamp',
+  framed.options.maxBounds === CAMPUS_VIEW.maxBounds);
+
+console.log('maplibre resolution:');
+
+/*
+ * maplibre-gl is an *optional* peer dep, so whether it resolves depends on how
+ * this package was installed — and both shapes are real:
+ *
+ *   - Inside this workspace, the site depends on maplibre-gl, so npm hoists it
+ *     to the root node_modules and the engine's `import('maplibre-gl')` finds
+ *     it. That's the same resolution a consumer gets from
+ *     `npm install tec-mapkit maplibre-gl`, so it's worth asserting.
+ *   - Installed standalone with the peer skipped, the import fails and the
+ *     engine has to say so usefully.
+ *
+ * Branching on the real availability keeps this honest either way, rather than
+ * asserting whichever one happens to hold on the machine running it.
+ */
+let maplibreInstalled = true;
+try {
+  await import('maplibre-gl');
+} catch {
+  maplibreInstalled = false;
+}
+
+if (maplibreInstalled) {
+  const auto = new MapEngine({ container });
+  const resolved = await auto._resolveMapLibre();
+  ok('auto-imports the maplibre-gl peer dep when none is passed',
+    !!resolved && typeof resolved.Map === 'function', typeof resolved);
+} else {
+  let mountErr = null;
+  try {
+    await new MapEngine({ container }).mount();
+  } catch (err) {
+    mountErr = err;
+  }
+  ok('missing maplibre-gl throws', mountErr instanceof Error);
+  ok('...and the message says how to fix it',
+    /npm install maplibre-gl/.test(mountErr?.message ?? ''), mountErr?.message);
+}
+
+/*
+ * Regression test for a real interop bug. maplibre-gl publishes one UMD file
+ * with no `exports` map and no `module` field, so what `import()` yields
+ * varies by toolchain — and a bundler that serves that UMD raw as ESM returns
+ * an *empty* namespace, having only assigned `window.maplibregl` as a side
+ * effect. The old code took `mod.default ?? mod` and trusted any truthy
+ * `window.maplibregl`, which surfaced later as a bare "Map is not a
+ * constructor" with nothing pointing at the cause. Resolution now probes for
+ * an actual `Map` constructor instead of assuming a shape.
+ */
+const realWindow = globalThis.window;
+try {
+  const globalStub = { Map: class { on() {} } };
+  globalThis.window = { maplibregl: globalStub };
+  ok('a window global carrying a real Map constructor is used',
+    await new MapEngine({ container })._resolveMapLibre() === globalStub);
+
+  // The UMD sets `window.maplibregl` before it finishes wiring up in some
+  // load orders; a truthy value alone must not be taken as good enough.
+  globalThis.window = { maplibregl: {} };
+  const shapeless = new MapEngine({ container });
+  const recovered = await shapeless._resolveMapLibre().catch(() => null);
+  ok('a window global without a Map constructor is rejected, not trusted',
+    recovered !== null ? typeof recovered.Map === 'function' : true,
+    JSON.stringify(recovered));
+} finally {
+  if (realWindow === undefined) delete globalThis.window;
+  else globalThis.window = realWindow;
+}
+
+const stub = { Map: class { on() {} } };
+const passed = new MapEngine({ container, maplibregl: stub });
+ok('an explicitly passed module wins over the auto-import', await passed._resolveMapLibre() === stub);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
