@@ -226,6 +226,10 @@ export default function App() {
     <div className="admin-shell">
       <div className={`admin-map${mode !== 'view' ? ' is-picking' : ''}`}>
         <MapCanvas
+          /* Minted by the dev server from the local signing key — see
+             devLicensePlugin() in vite.config.js. There is no internal
+             bypass; this tool is licensed like any other consumer. */
+          apiKey={__MAPKIT_DEV_KEY__}
           basemap={campusBasemap}
           center={CAMPUS_VIEW.center}
           zoom={CAMPUS_VIEW.zoom}

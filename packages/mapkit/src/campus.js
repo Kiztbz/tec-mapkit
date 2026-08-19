@@ -19,6 +19,8 @@
 import { CAMPUS_BASEMAP, CAMPUS_BOUNDS } from './campus/basemap.js';
 import { CAMPUS_DISTRICTS } from './campus/districts.js';
 import { CAMPUS_BUSINESSES } from './campus/businesses.js';
+import { CAMPUS_TRAILS } from './campus/trails.js';
+import { CAMPUS_QUESTS } from './campus/quests.js';
 
 /**
  * Road/landuse/water geometry for the campus, tagged the way `createMapStyle()`
@@ -37,6 +39,20 @@ export const campusDistricts = CAMPUS_DISTRICTS;
  * marker list.
  */
 export const campusBusinesses = CAMPUS_BUSINESSES;
+
+/**
+ * Trek routes as a FeatureCollection of LineStrings, each carrying `name`,
+ * `difficulty`, `color`, `description` and a `distanceMeters` measured from
+ * the geometry at build time.
+ */
+export const campusTrails = CAMPUS_TRAILS;
+
+/**
+ * Geofenced side-quests: `{ id, name, lng, lat, radius, prompt, reward }`.
+ * `startQuests()` watches the device position and fires `quest:enter` when
+ * someone walks inside one.
+ */
+export const campusQuests = CAMPUS_QUESTS;
 
 /**
  * Camera framing, derived from the coverage the basemap was actually clipped

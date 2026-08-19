@@ -62,16 +62,51 @@ export default function Map() {
   // The map fills its parent — the parent needs a height.
   return (
     <div style={{ height: '100vh' }}>
-      <MapCanvas directions />
+      <MapCanvas apiKey={process.env.MAPKIT_KEY} directions />
     </div>
   );
 }`,
         note: (
           <>
-            <b>Zero props renders a real map</b> — the campus basemap, its districts, and its
-            business listings as clickable pins. No API key, no tile server, no data fetch. If
-            you skip the CSS import the engine injects a minimal fallback so the controls still
-            land in the corners, but importing it properly is the right move.
+            <b>One prop, and the whole map renders</b> — basemap, districts, listings and
+            directions. Nothing else to fetch or host. The key is the only requirement: without
+            a valid one the map renders nothing and downloads no data. If you skip the CSS
+            import the engine injects a minimal fallback so the controls still land in the
+            corners, but importing it properly is the right move.
+          </>
+        ),
+      },
+      {
+        id: 'keys',
+        title: 'Keys',
+        lead: (
+          <>
+            A key is a signed token naming your organisation, its licensed domains and its
+            expiry. It's verified in the browser with no call to us, so your map works offline,
+            behind a firewall, and doesn't go down when we do.
+          </>
+        ),
+        code: `<MapCanvas apiKey="mk_live_…" />
+
+// Check one yourself — to fail a build early, or show your own message.
+import { verifyLicense } from 'tec-mapkit';
+const { customer, expires, domains } = await verifyLicense(key);`,
+        table: {
+          head: ['error code', 'means'],
+          rows: [
+            ['missing', 'No apiKey was passed'],
+            ['malformed', "Not a key — wrong prefix or truncated"],
+            ['invalid', 'Signature failed — not issued by us, or edited'],
+            ['expired', "Past the key's expiry date; renew it"],
+            ['domain', 'Valid key, but not licensed for this hostname'],
+            ['no-crypto', 'WebCrypto unavailable — usually plain HTTP instead of HTTPS'],
+          ],
+        },
+        note: (
+          <>
+            Keys are safe to ship in your bundle, like any publishable token — editing one to
+            extend its term or add a domain breaks its signature. <code>localhost</code> always
+            passes the domain check, so developing against a production key just works.
           </>
         ),
       },
@@ -114,6 +149,7 @@ import maplibregl from 'maplibre-gl';
 
 const engine = new MapEngine({
   container: document.getElementById('map'),
+  apiKey: 'mk_live_…',
   maplibregl,
   palette: 'slate',
 });
@@ -139,7 +175,11 @@ engine.destroy();                   // tears down listeners + geolocation watch`
 import { MapCanvas } from 'tec-mapkit/react';
 
 export default function CampusMap() {
-  return <div style={{ height: 600 }}><MapCanvas /></div>;
+  return (
+    <div style={{ height: 600 }}>
+      <MapCanvas apiKey={process.env.NEXT_PUBLIC_MAPKIT_KEY} />
+    </div>
+  );
 }`,
       },
       {
@@ -182,10 +222,13 @@ const { engine, onReady, view, region } = useMapEngine();
             ['basemap', 'Campus roads, landuse and water — a real OSM extract, ~320 KB'],
             ['districts', 'Named areas with hover, click and "which one am I in"'],
             ['businesses', 'Listings with category icons, clickable for their full record'],
+            ['trails', 'Trek routes, dashed and coloured by difficulty'],
+            ['quests', 'Geofences that unlock when you stand inside them'],
           ],
         },
-        code: `<MapCanvas districts={false} />    // basemap and listings only
-<MapCanvas businesses={false} />   // basemap and districts only`,
+        code: `<MapCanvas apiKey={key} districts={false} />   // no district overlay
+<MapCanvas apiKey={key} trails={false} />      // no trek routes
+<MapCanvas apiKey={key} quests={false} />      // no side-quests`,
       },
       {
         id: 'markers',
@@ -250,8 +293,85 @@ const { engine, onReady, view, region } = useMapEngine();
         ),
       },
       {
+        id: 'trails',
+        title: 'Trek trails',
+        lead: (
+          <>
+            Trail routes ship alongside the listings, drawn dashed and coloured by difficulty
+            so they never read as roads. Length is measured from the geometry at build time —
+            it can't drift from the line it describes.
+          </>
+        ),
+        code: `engine.getTrails();
+// [{ id, name, difficulty, distanceMeters, geometry }, …]
+
+engine.showTrail('bidholi-ridge-loop');   // frames it
+engine.setTrailsVisible(false);
+
+<MapCanvas apiKey={key} onTrailClick={t => setTrail(t)} />`,
+      },
+      {
+        id: 'quests',
+        title: 'Geofenced side-quests',
+        lead: (
+          <>
+            A quest is a point, a radius, and something to say when someone stands inside it.
+            <code>watchQuests</code> starts a high-accuracy position watch and unlocks them as
+            they're reached.
+          </>
+        ),
+        code: `<MapCanvas apiKey={key} watchQuests onQuestEnter={q => celebrate(q.reward)} />
+
+engine.startQuests();                 // watch the device position
+engine.updatePosition([lng, lat]);    // or drive it from a position you have
+engine.getQuests();                   // each flagged with \`active\`
+engine.resetQuests();`,
+        note: (
+          <>
+            Entering uses the radius; leaving needs 25% beyond it. Without that dead band a GPS
+            fix wandering at the boundary — which is what real fixes do while standing still —
+            fires and unfires the quest repeatedly. A radius under 20m is rejected at build
+            time for the same reason: it's smaller than the error that has to land inside it.
+          </>
+        ),
+      },
+      {
+        id: 'partners',
+        title: 'Partner actions',
+        lead: (
+          <>
+            A listing's category decides the call-to-action on its card: scooter rentals get
+            <b> Book on Rentie</b>, restaurants and cafés get <b>Order Now</b> on Owlit.
+            Anything else gets no button, which beats an irrelevant one.
+          </>
+        ),
+        table: {
+          head: ['category contains', 'button'],
+          rows: [
+            ['scooty, scooter, rental, bike…', 'Book on Rentie'],
+            ['restaurant, cafe, canteen, dhaba…', 'Order Now (Owlit)'],
+            ['anything else', 'none'],
+          ],
+        },
+        code: `// Per-listing links win; otherwise a per-partner template is used.
+{ "id": "zippy", "category": "Scooty Rental",
+  "rentieUrl": "https://rentie.in/p/zippy" }
+
+import { partnerAction, DEFAULT_PARTNERS } from 'tec-mapkit';
+partnerAction(listing);   // { id, label, href } | null
+
+<MapCanvas apiKey={key} partners={[...DEFAULT_PARTNERS, myPartner]} />`,
+        note: (
+          <>
+            Matching is substring-based and case-insensitive on purpose — "Scooty", "Scooter
+            Rental" and "Two-Wheeler Rentals" are the same thing to whoever typed them, and an
+            exact-match table would silently drop the button on a listing that looks correct.
+          </>
+        ),
+      },
+      {
         id: 'authoring',
-        title: 'Authoring districts and businesses',
+        title: 'Authoring the data',
         lead: (
           <>
             The bundled overlays come from <code>data/*.json</code>, edited through a local-only
@@ -295,6 +415,9 @@ node scripts/gen-overlays.mjs  # bake data/*.json into the shipped bundle`,
             ['zone:enter', 'The pointer moves onto a district'],
             ['region:change', 'The district under the map centre changes'],
             ['route:change', 'A route is drawn, or cleared (null)'],
+            ['trail:click', 'A trek trail is clicked'],
+            ['quest:enter', 'The device crosses into a quest geofence'],
+            ['quest:leave', 'It crosses back out, past the dead band'],
             ['locate', 'A geolocation fix arrives — lng, lat, accuracy'],
             ['error', 'Anything fails, including MapLibre-internal style errors'],
           ],
@@ -478,8 +601,8 @@ formatDuration(durationSeconds);  // "5 min"`,
 export default function Docs() {
   return (
     <section id="docs" className="docs">
-      <div className="eyebrow">reference</div>
-      <h2>Everything it does.</h2>
+      <div className="eyebrow">the survey</div>
+      <h2>The whole survey</h2>
         <p className="docs-lead">
         The campus map as an npm package: the basemap, its districts, its business listings and
         the directions between them all ship inside. A framework-agnostic engine with an

@@ -7,7 +7,7 @@
 import { markersToFeatureCollection, categoryColor, categorySymbol } from '../src/markers.js';
 import { pointInPolygon, featureAtPoint, boundsOf } from '../src/geo.js';
 import { createMapStyle, OSM_ATTRIBUTION, DEFAULT_GLYPHS } from '../src/style.js';
-import { PALETTES } from '../src/palette.js';
+import { PALETTES, DEFAULT_PALETTE } from '../src/palette.js';
 
 let pass = 0, fail = 0;
 const ok = (name, cond, extra = '') => {
@@ -48,10 +48,20 @@ ok('style valid with no basemap', bare.version === 8 && bare.layers.length === 1
 const full = createMapStyle({ basemap: '/map.geojson' });
 ok('basemap adds road/landuse layers', full.layers.length > 10, String(full.layers.length));
 ok('basemap source registered', !!full.sources.basemap);
-ok('palette applied', full.layers[0].paint['background-color'] === PALETTES.midnight.background);
+/* Asserted against DEFAULT_PALETTE rather than a palette by name, so
+ * changing which one ships as the default is a one-line change here instead
+ * of a scatter of unrelated-looking failures. */
+ok('palette applied',
+  full.layers[0].paint['background-color'] === PALETTES[DEFAULT_PALETTE].background);
 const light = createMapStyle({ palette: 'daylight', basemap: '/m.geojson' });
 ok('alternate palette applied', light.layers[0].paint['background-color'] === PALETTES.daylight.background);
-ok('unknown palette falls back', createMapStyle({ palette: 'nope' }).layers[0].paint['background-color'] === PALETTES.midnight.background);
+ok('unknown palette falls back to the default',
+  createMapStyle({ palette: 'nope' }).layers[0].paint['background-color']
+    === PALETTES[DEFAULT_PALETTE].background);
+ok('the default palette is a real, complete palette',
+  !!PALETTES[DEFAULT_PALETTE]
+  && Object.keys(PALETTES.daylight).every(k => /^#[0-9a-f]{6}$/i.test(PALETTES[DEFAULT_PALETTE][k] ?? '')),
+  DEFAULT_PALETTE);
 const custom = createMapStyle({ palette: { ...PALETTES.midnight, background: '#abcdef' } });
 ok('inline palette object accepted', custom.layers[0].paint['background-color'] === '#abcdef');
 

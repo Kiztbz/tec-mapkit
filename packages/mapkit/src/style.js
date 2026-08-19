@@ -44,7 +44,7 @@ export const DEFAULT_GLYPHS = 'https://demotiles.maplibre.org/font/{fontstack}/{
  * tags. Point a product at its own extract and the styling carries over.
  *
  * @param {object}  [opts]
- * @param {string|object} [opts.palette='midnight'] Palette name or token bag.
+ * @param {string|object} [opts.palette='vale'] Palette name or token bag.
  * @param {string|object} [opts.basemap] URL or inline GeoJSON for base geometry.
  * @param {object}  [opts.sources] Extra MapLibre sources to merge in.
  * @param {Array}   [opts.layers]  Extra layers appended above the basemap.

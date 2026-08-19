@@ -1,6 +1,7 @@
 import { createMapStyle } from './style.js';
+import { DEFAULT_PALETTE } from './palette.js';
 import { ensureBaseStyles } from './css.js';
-import { featureAtPoint } from './geo.js';
+import { featureAtPoint, haversineDistance } from './geo.js';
 import {
   createPinImage,
   categoryColor,
@@ -9,10 +10,13 @@ import {
   EMPTY_FC,
 } from './markers.js';
 import { buildRoadGraph, findRoute, estimateTravel } from './routing.js';
+import { verifyLicense } from './license.js';
 
 const SRC_MARKERS = 'mapkit-markers';
 const SRC_ZONES = 'mapkit-zones';
 const SRC_ROUTE = 'mapkit-route';
+const SRC_TRAILS = 'mapkit-trails';
+const SRC_QUESTS = 'mapkit-quests';
 const L = {
   clusters: 'mapkit-clusters',
   clusterCount: 'mapkit-cluster-count',
@@ -24,12 +28,17 @@ const L = {
   routeCasing: 'mapkit-route-casing',
   routeLine: 'mapkit-route-line',
   routeEndpoints: 'mapkit-route-endpoints',
+  trailCasing: 'mapkit-trail-casing',
+  trailLine: 'mapkit-trail-line',
+  questArea: 'mapkit-quest-area',
+  questRing: 'mapkit-quest-ring',
+  questDot: 'mapkit-quest-dot',
 };
 
 const EVENTS = [
   'ready', 'move', 'marker:click', 'cluster:click',
   'zone:click', 'zone:enter', 'region:change', 'locate', 'error',
-  'route:change',
+  'route:change', 'trail:click', 'quest:enter', 'quest:leave',
 ];
 
 /**
@@ -62,9 +71,10 @@ export class MapEngine {
   constructor(options = {}) {
     const {
       container,
+      apiKey,
       maplibregl,
       style,
-      palette = 'midnight',
+      palette = DEFAULT_PALETTE,
       basemap,
       attribution,
       glyphs,
@@ -78,7 +88,9 @@ export class MapEngine {
       clustering,
       clusterRadius = 60,
       clusterMaxZoom = 14,
-      routeColor = '#2DE2E6',
+      routeColor = '#CFE3E8',
+      trails = true,
+      quests = true,
       pinSize = 28,
       categoryColors = {},
       categorySymbols = {},
@@ -99,10 +111,10 @@ export class MapEngine {
      * bounds clamp, and clustering on.
      */
     this.options = {
-      container, style, palette, basemap, attribution, glyphs, center, zoom, minZoom, maxZoom,
+      container, apiKey, style, palette, basemap, attribution, glyphs, center, zoom, minZoom, maxZoom,
       maxBounds, interactive, dragRotate, clustering, clusterRadius,
-      clusterMaxZoom, routeColor, pinSize, categoryColors, categorySymbols, flyIn,
-      districts, businesses,
+      clusterMaxZoom, routeColor, trails, quests, pinSize, categoryColors, categorySymbols,
+      flyIn, districts, businesses,
     };
 
     // Only the explicitly-passed module is captured here. Looking at
@@ -125,10 +137,17 @@ export class MapEngine {
     this._roadNetworkGeoJson = options.roadNetwork || null;
     this._roadGraph = null;
     this._route = null;
+    this._trails = { type: 'FeatureCollection', features: [] };
+    this._quests = [];
+    /** Ids of quests the device is currently standing inside. */
+    this._activeQuests = new Set();
+    this._questWatchId = null;
     this._registeredIcons = new Set();
     this._userMarker = null;
     this._geoWatchId = null;
     this._destroyed = false;
+    /** Claims from the verified key, or null until mount() checks it. */
+    this.license = null;
 
     if (zones) this.setZones(zones);
     if (markers) this.setMarkers(markers);
@@ -246,6 +265,8 @@ export class MapEngine {
          * geometry the engine just loaded for itself.
          */
         if (!this._roadNetworkGeoJson) this._roadNetworkGeoJson = campus.campusBasemap;
+        if (o.trails) this._trails = campus.campusTrails;
+        if (o.quests) this._quests = campus.campusQuests;
         if (o.districts && !this._zonesSet) this.setZones(campus.campusDistricts);
         if (o.businesses && !this._markersSet) {
           /*
@@ -289,6 +310,20 @@ export class MapEngine {
       throw err;
     }
 
+    /*
+     * The licence check runs first, before MapLibre is resolved and before
+     * _resolveBasemap() imports the campus chunk. An unlicensed integration
+     * therefore does no work and — more to the point — never downloads the
+     * map data: the dynamic import that pulls in the geometry sits behind
+     * this line. There is no degraded mode to fall through to.
+     */
+    try {
+      this.license = await verifyLicense(o.apiKey);
+    } catch (err) {
+      this._emit('error', err);
+      throw err;
+    }
+
     try {
       await this._resolveMapLibre();
     } catch (err) {
@@ -303,7 +338,8 @@ export class MapEngine {
     if (this._destroyed) return this;
 
     ensureBaseStyles();
-    warnIfCollapsed(o.container);
+    /** Set when the container has no height — surfaced by the React binding. */
+    this.setupIssue = warnIfCollapsed(o.container);
 
     const style = o.style || createMapStyle({ palette: o.palette, basemap: o.basemap, attribution: o.attribution, glyphs: o.glyphs });
 
@@ -338,6 +374,8 @@ export class MapEngine {
         this.ready = true;
 
         // Re-apply anything set before the style finished loading.
+        this._syncTrails();
+        this._syncQuests();
         if (this._markers.length) this.setMarkers(this._markers);
         if (this._zoneFeatures.length) {
           this._zoneSource()?.setData({ type: 'FeatureCollection', features: this._zoneFeatures });
@@ -376,6 +414,7 @@ export class MapEngine {
   destroy() {
     this._destroyed = true;
     this.stopLocate();
+    this.stopQuests();
     this._userMarker?.remove();
     this._userMarker = null;
     this.map?.remove();
@@ -414,6 +453,71 @@ export class MapEngine {
     });
 
     /*
+     * Quest areas sit lowest of the overlays — they're context, not content,
+     * and a filled circle over a trail would bury it.
+     */
+    map.addSource(SRC_QUESTS, { type: 'geojson', data: EMPTY_FC });
+    map.addLayer({
+      id: L.questArea, type: 'circle', source: SRC_QUESTS,
+      paint: {
+        /*
+         * The radius is in metres but circle-radius is in pixels, so it has
+         * to be converted per zoom — otherwise the circle is drawn at a size
+         * unrelated to the ground it covers, which is badly misleading for a
+         * feature whose whole point is "am I inside it or not".
+         *
+         * Web Mercator resolution: 156543.03 * cos(lat) / 2^zoom metres per
+         * pixel. At the campus's latitude (~30.4°, cos ≈ 0.8625) that's
+         * 32.96 m/px at z12 and 0.1288 m/px at z20. Pixels = metres ÷ that.
+         * Interpolated with base 2 because the value doubles every zoom
+         * level, which is exactly what an exponential-2 curve encodes.
+         */
+        'circle-radius': [
+          'interpolate', ['exponential', 2], ['zoom'],
+          12, ['/', ['get', 'radius'], 32.96],
+          20, ['/', ['get', 'radius'], 0.1288],
+        ],
+        'circle-color': ['case', ['boolean', ['get', 'active'], false], '#E8C979', '#C77DC4'],
+        'circle-opacity': ['case', ['boolean', ['get', 'active'], false], 0.22, 0.10],
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': ['case', ['boolean', ['get', 'active'], false], '#E8C979', '#C77DC4'],
+        'circle-stroke-opacity': 0.55,
+      },
+    });
+    map.addLayer({
+      id: L.questDot, type: 'circle', source: SRC_QUESTS,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 3, 18, 6],
+        'circle-color': ['case', ['boolean', ['get', 'active'], false], '#E8C979', '#C77DC4'],
+        'circle-stroke-width': 1.5,
+        'circle-stroke-color': 'rgba(255,255,255,0.85)',
+      },
+    });
+
+    /* Trails above the quest areas, below the route being navigated. */
+    map.addSource(SRC_TRAILS, { type: 'geojson', data: EMPTY_FC });
+    map.addLayer({
+      id: L.trailCasing, type: 'line', source: SRC_TRAILS,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#050F10',
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 18, 11],
+        'line-opacity': 0.8,
+      },
+    });
+    map.addLayer({
+      id: L.trailLine, type: 'line', source: SRC_TRAILS,
+      layout: { 'line-cap': 'butt', 'line-join': 'round' },
+      paint: {
+        'line-color': ['coalesce', ['get', 'color'], '#8FBF6A'],
+        'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 18, 5],
+        // Dashed so a trail never reads as a road — it's a walking route over
+        // terrain, and the basemap's own lines are solid.
+        'line-dasharray': [2, 1.4],
+      },
+    });
+
+    /*
      * Route sits above the zones it crosses but below the markers, so a pin
      * at either end of a route stays visible and clickable rather than being
      * painted over by the line that leads to it.
@@ -424,7 +528,7 @@ export class MapEngine {
       filter: ['==', ['geometry-type'], 'LineString'],
       layout: { 'line-cap': 'round', 'line-join': 'round' },
       paint: {
-        'line-color': '#04121A',
+        'line-color': '#04100F',
         'line-width': ['interpolate', ['linear'], ['zoom'], 12, 6, 18, 16],
         'line-opacity': 0.9,
       },
@@ -470,7 +574,7 @@ export class MapEngine {
         filter: ['has', 'point_count'],
         paint: {
           'circle-color': ['step', ['get', 'point_count'],
-            '#2DE2E6', 10, '#FF8A3D', 30, '#FF2E88', 100, '#FFC247'],
+            '#8FBF6A', 10, '#E8C979', 30, '#D89A5C', 100, '#C77DC4'],
           'circle-radius': ['step', ['get', 'point_count'], 8, 10, 11, 30, 13, 100, 14],
           'circle-stroke-width': 1.5,
           'circle-stroke-color': 'rgba(255,255,255,0.8)',
@@ -600,6 +704,16 @@ export class MapEngine {
     map.on('click', L.zoneFill, (e) => {
       if (e.features.length) this._emit('zone:click', e.features[0].properties);
     });
+
+    map.on('click', L.trailLine, (e) => {
+      if (!e.features.length) return;
+      // Stops the click also reaching the zone underneath — a trail crosses
+      // districts by nature, so without this every trail click would open a
+      // district card on top of the trail card.
+      e.preventDefault?.();
+      this._emit('trail:click', e.features[0].properties);
+    });
+    pointer(L.trailLine);
   }
 
   /* ── data ───────────────────────────────────────────── */
@@ -781,6 +895,145 @@ export class MapEngine {
   /** The currently drawn route, or null. */
   getRoute() { return this._route; }
 
+  /* ── trails ─────────────────────────────────────────── */
+
+  _syncTrails() {
+    this.map?.getSource(SRC_TRAILS)?.setData(this._trails);
+  }
+
+  /** The trek routes on the map. */
+  getTrails() { return this._trails.features.map(f => ({ ...f.properties, geometry: f.geometry })); }
+
+  /** Show or hide the trail overlay without discarding it. */
+  setTrailsVisible(visible) {
+    if (!this.ready) return this;
+    const v = visible ? 'visible' : 'none';
+    [L.trailCasing, L.trailLine].forEach(id => {
+      if (this.map.getLayer(id)) this.map.setLayoutProperty(id, 'visibility', v);
+    });
+    return this;
+  }
+
+  /** Frame one trail by id. */
+  showTrail(id, opts = {}) {
+    const trail = this._trails.features.find(f => f.properties.id === id);
+    if (!trail) return null;
+    const bounds = boundsOfPath(trail.geometry.coordinates);
+    if (bounds) this.fitBounds(bounds, { padding: { top: 70, left: 60, right: 60, bottom: 170 }, ...opts });
+    return { ...trail.properties, geometry: trail.geometry };
+  }
+
+  /* ── geofenced quests ───────────────────────────────── */
+
+  _syncQuests() {
+    this.map?.getSource(SRC_QUESTS)?.setData({
+      type: 'FeatureCollection',
+      features: this._quests.map(q => ({
+        type: 'Feature',
+        properties: {
+          id: q.id, name: q.name, radius: q.radius,
+          active: this._activeQuests.has(q.id),
+        },
+        geometry: { type: 'Point', coordinates: [q.lng, q.lat] },
+      })),
+    });
+  }
+
+  /** Every quest on the map, each flagged with whether it's currently active. */
+  getQuests() {
+    return this._quests.map(q => ({ ...q, active: this._activeQuests.has(q.id) }));
+  }
+
+  /**
+   * Evaluate a position against every quest geofence.
+   *
+   * Split out from the geolocation watch so quests can also be driven by a
+   * simulated position — which is the only practical way to build or demo
+   * this feature, since the alternative is physically walking to each one.
+   *
+   * @param {[number,number]} position
+   * @param {number} [accuracy] Fix accuracy in metres, if known.
+   */
+  updatePosition(position, accuracy) {
+    const [lng, lat] = position;
+    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return this;
+
+    let changed = false;
+
+    for (const quest of this._quests) {
+      const distance = haversineDistance([lng, lat], [quest.lng, quest.lat]);
+      const inside = this._activeQuests.has(quest.id);
+
+      /*
+       * Hysteresis: enter at the radius, leave only 25% past it.
+       *
+       * A consumer GPS fix wanders by tens of metres even standing still, so
+       * a single threshold makes a quest fire, unfire and fire again while
+       * someone stands at its edge — which as a UI means a card flickering in
+       * and out. The dead band costs nothing and removes the flapping
+       * entirely.
+       */
+      const threshold = inside ? quest.radius * 1.25 : quest.radius;
+
+      if (!inside && distance <= threshold) {
+        this._activeQuests.add(quest.id);
+        changed = true;
+        this._emit('quest:enter', { ...quest, distanceMeters: Math.round(distance), accuracy });
+      } else if (inside && distance > threshold) {
+        this._activeQuests.delete(quest.id);
+        changed = true;
+        this._emit('quest:leave', { ...quest, distanceMeters: Math.round(distance) });
+      }
+    }
+
+    if (changed) this._syncQuests();
+    return this;
+  }
+
+  /**
+   * Watch the device position and fire `quest:enter` / `quest:leave` as it
+   * crosses each geofence. Also drops the usual location dot.
+   *
+   * Wants a real fix, so `enableHighAccuracy` is on: a network-derived
+   * position can be hundreds of metres out, which for a 45 m geofence means
+   * quests that trigger from the wrong building or never trigger at all.
+   */
+  startQuests({ fly = false } = {}) {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      this._emit('error', new Error('[mapkit] geolocation unavailable, so quests cannot activate'));
+      return this;
+    }
+    if (this._questWatchId != null) return this;
+
+    this._questWatchId = navigator.geolocation.watchPosition(
+      ({ coords }) => {
+        const { longitude: lng, latitude: lat, accuracy } = coords;
+        this._emit('locate', { lng, lat, accuracy });
+        if (fly && this.map) this.map.easeTo({ center: [lng, lat], duration: 800 });
+        this.updatePosition([lng, lat], accuracy);
+      },
+      err => this._emit('error', err),
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+    return this;
+  }
+
+  /** Stop watching. Quests already entered stay active until `resetQuests()`. */
+  stopQuests() {
+    if (this._questWatchId != null && typeof navigator !== 'undefined') {
+      navigator.geolocation.clearWatch(this._questWatchId);
+      this._questWatchId = null;
+    }
+    return this;
+  }
+
+  /** Clear every active quest without emitting `quest:leave`. */
+  resetQuests() {
+    this._activeQuests.clear();
+    this._syncQuests();
+    return this;
+  }
+
   /**
    * Every place on the map that can be a route endpoint: the business
    * listings, plus each zone reduced to a single point.
@@ -891,11 +1144,26 @@ export class MapEngine {
  */
 function warnIfCollapsed(container) {
   const rect = container?.getBoundingClientRect?.();
-  if (!rect || (rect.width >= 1 && rect.height >= 1)) return;
+  if (!rect || (rect.width >= 1 && rect.height >= 1)) return null;
+  const size = `${Math.round(rect.width)}×${Math.round(rect.height)}px`;
   console.warn(
-    `[mapkit] the map container is ${Math.round(rect.width)}×${Math.round(rect.height)}px, ` +
-    'so nothing will be visible. Give it (or its parent) an explicit height.',
+    `[mapkit] the map container is ${size}, so nothing will be visible. ` +
+    'Give it (or its parent) an explicit height.',
   );
+  /*
+   * Returned as well as logged. A collapsed container is the single most
+   * common "the map doesn't work" report, and it is invisible by definition:
+   * the map mounts perfectly, draws correctly, and occupies no space. A
+   * console warning only helps someone who already suspects the map — the
+   * React binding turns this into something on screen instead.
+   */
+  return {
+    code: 'no-height',
+    title: 'Map container has no height',
+    detail: `The element the map mounts into is ${size}. <MapCanvas> fills its `
+      + 'parent rather than sizing itself, so give the parent a height — '
+      + "e.g. <div style={{ height: '100vh' }}>.",
+  };
 }
 
 /**

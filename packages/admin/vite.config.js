@@ -76,8 +76,55 @@ function diskWritePlugin() {
   };
 }
 
-export default defineConfig({
-  plugins: [react(), diskWritePlugin()],
+/**
+ * Sign a short-lived licence key for this dev session.
+ *
+ * The map refuses to render without a valid key, and this tool is no
+ * exception — the gate is in `engine.mount()`, which every entry point goes
+ * through, so there is deliberately no internal bypass to maintain (a bypass
+ * would also be a hole, since `tec-mapkit/authoring` is published).
+ *
+ * Rather than commit a key, the dev server mints one at startup from the
+ * signing key on this machine. Anyone holding `.license-key.json` is the
+ * issuer and can already mint keys; anyone without it can't run the admin
+ * tool at all, which is correct — it's the tool that authors the product's
+ * data. Keys last a day so a stale one can't leak anywhere useful.
+ */
+async function devLicensePlugin() {
+  const b64url = (bytes) =>
+    Buffer.from(bytes).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+  let key = '';
+  try {
+    const secret = JSON.parse(await readFile(resolve(root, '../mapkit/.license-key.json'), 'utf8'));
+    const privateKey = await crypto.subtle.importKey(
+      'pkcs8', Buffer.from(secret.privateKey, 'base64'),
+      { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'],
+    );
+    const claims = {
+      c: 'tec-mapkit admin (dev)',
+      d: [],
+      p: 'internal',
+      exp: Math.floor(Date.now() / 1000) + 86400,
+    };
+    const bytes = new TextEncoder().encode(JSON.stringify(claims));
+    const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, privateKey, bytes);
+    key = `mk_live_${b64url(bytes)}.${b64url(new Uint8Array(sig))}`;
+  } catch {
+    console.warn(
+      '\n[admin] No signing key found at packages/mapkit/.license-key.json, so the map '
+      + 'will refuse to render.\n        Run: cd packages/mapkit && node scripts/gen-keypair.mjs\n',
+    );
+  }
+
+  return {
+    name: 'tec-mapkit-admin-dev-license',
+    config: () => ({ define: { __MAPKIT_DEV_KEY__: JSON.stringify(key) } }),
+  };
+}
+
+export default defineConfig(async () => ({
+  plugins: [react(), diskWritePlugin(), await devLicensePlugin()],
   resolve: {
     // Same reason as site/vite.config.js: tec-mapkit is a workspace symlink,
     // and without this Vite resolves it to its real path and tries to apply
@@ -93,4 +140,4 @@ export default defineConfig({
   server: {
     port: Number(process.env.PORT) || 5174,
   },
-});
+}));

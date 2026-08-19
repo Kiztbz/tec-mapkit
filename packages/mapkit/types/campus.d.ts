@@ -1,4 +1,4 @@
-import type { Marker } from './index';
+import type { Marker, Quest } from './index';
 
 /**
  * `tec-mapkit/campus` — the data the map ships with, readable directly.
@@ -24,6 +24,16 @@ export declare const campusDistricts: GeoJSON.FeatureCollection;
 
 /** Business listings authored via packages/admin. */
 export declare const campusBusinesses: Marker[];
+
+/**
+ * Trek routes as a FeatureCollection of LineStrings, each carrying `name`,
+ * `difficulty`, `color`, `description` and a `distanceMeters` measured from
+ * the geometry at build time.
+ */
+export declare const campusTrails: GeoJSON.FeatureCollection;
+
+/** Geofenced side-quests. See `startQuests()` on the engine. */
+export declare const campusQuests: Quest[];
 
 /**
  * The box the shipped geometry was clipped to. `CAMPUS_VIEW.maxBounds` is

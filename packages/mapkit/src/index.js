@@ -33,6 +33,15 @@ export class MapEngine extends MapEngineBase {
 
 export { LAYER_IDS, SOURCE_IDS } from './engine.js';
 
+/* Licensing. `verifyLicense` is exported so an app can check a key up front —
+ * to show its own message, or to fail a build with a bad key — rather than
+ * discovering the problem when the map declines to render. */
+export { verifyLicense, LicenseError, LICENSE_PUBLIC_KEY } from './license.js';
+
+/* Partner call-to-actions on the info card. Exported so an integration can
+ * add its own partners, or resolve the same link outside the card. */
+export { partnerAction, DEFAULT_PARTNERS } from './partners.js';
+
 /* Theming. */
 export { PALETTES, DEFAULT_PALETTE, midnight, slate, daylight } from './palette.js';
 export { categoryColor, categorySymbol } from './markers.js';

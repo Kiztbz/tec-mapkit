@@ -45,6 +45,55 @@ export interface MapLocation {
   lat: number;
 }
 
+/** A trek route. `distanceMeters` is measured from the geometry at build time. */
+export interface Trail {
+  id: string;
+  name: string;
+  difficulty: 'easy' | 'moderate' | 'hard';
+  color: string;
+  description: string;
+  distanceMeters: number;
+  geometry: GeoJSON.LineString;
+}
+
+/** A geofenced side-quest: a point, a radius in metres, and a prompt. */
+export interface Quest {
+  id: string;
+  name: string;
+  lng: number;
+  lat: number;
+  /** Metres. 20–1000; tighter than 20 is unreliable against GPS drift. */
+  radius: number;
+  prompt: string;
+  reward?: string;
+  /** True while the device is inside the geofence. */
+  active?: boolean;
+}
+
+/** Fired on `quest:enter`, with how far inside the fence the fix landed. */
+export interface QuestEvent extends Quest {
+  distanceMeters: number;
+  /** Fix accuracy in metres, when the device reported one. */
+  accuracy?: number;
+}
+
+/** A partner call-to-action resolved for a listing. */
+export interface PartnerAction {
+  id: string;
+  label: string;
+  href: string;
+}
+
+export interface Partner {
+  id: string;
+  label: string;
+  /** Lower-case substrings matched against a listing's category. */
+  match: string[];
+  /** Field on the listing holding an explicit URL, which always wins. */
+  linkField: string;
+  url: (listing: Record<string, unknown>) => string;
+}
+
 export type MapkitEvent =
   | 'ready'
   | 'move'
@@ -54,6 +103,9 @@ export type MapkitEvent =
   | 'zone:enter'
   | 'region:change'
   | 'route:change'
+  | 'trail:click'
+  | 'quest:enter'
+  | 'quest:leave'
   | 'locate'
   | 'error';
 
@@ -81,6 +133,11 @@ export interface Palette {
  */
 export interface MapEngineOptions {
   container: HTMLElement;
+  /**
+   * Licence key. **Required** — without a valid one `mount()` rejects, no map
+   * data is loaded and nothing renders. See the pricing page for keys.
+   */
+  apiKey: string;
   /** MapLibre module. Falls back to `window.maplibregl`, then to importing
    *  the `maplibre-gl` peer dependency. */
   maplibregl?: unknown;
@@ -98,6 +155,10 @@ export interface MapEngineOptions {
   districts?: boolean;
   /** Show the campus business listings. Default `true`. */
   businesses?: boolean;
+  /** Show the bundled trek trails. Default `true`. */
+  trails?: boolean;
+  /** Show the bundled geofenced side-quests. Default `true`. */
+  quests?: boolean;
   /** Defaults to the campus centre. */
   center?: LngLat;
   /** Defaults to `14`. */
@@ -125,10 +186,27 @@ export interface MapEngineOptions {
   flyIn?: { zoom?: number; duration?: number; delay?: number } | null;
 }
 
+/** Claims carried by a verified licence key. */
+export interface License {
+  customer: string;
+  domains: string[];
+  expires: Date | null;
+  plan: string;
+  test: boolean;
+}
+
+/** Thrown when a key is missing, malformed, forged, expired or off-domain. */
+export declare class LicenseError extends Error {
+  name: 'LicenseError';
+  code: 'missing' | 'malformed' | 'invalid' | 'expired' | 'domain' | 'no-crypto';
+}
+
 export declare class MapEngine {
   constructor(options: MapEngineOptions);
   readonly map: unknown;
   readonly ready: boolean;
+  /** Verified key claims, or `null` before `mount()` has checked. */
+  readonly license: License | null;
 
   /** Subscribe; returns an unsubscribe function. */
   on(event: 'ready', handler: (engine: MapEngine) => void): () => void;
@@ -138,6 +216,9 @@ export declare class MapEngine {
   on(event: 'zone:click' | 'zone:enter', handler: (props: Record<string, unknown>) => void): () => void;
   on(event: 'region:change', handler: (region: RegionChangeEvent | null) => void): () => void;
   on(event: 'route:change', handler: (route: RouteResult | null) => void): () => void;
+  on(event: 'trail:click', handler: (trail: Omit<Trail, 'geometry'>) => void): () => void;
+  on(event: 'quest:enter', handler: (quest: QuestEvent) => void): () => void;
+  on(event: 'quest:leave', handler: (quest: QuestEvent) => void): () => void;
   on(event: 'locate', handler: (p: { lng: number; lat: number; accuracy: number }) => void): () => void;
   on(event: 'error', handler: (err: Error) => void): () => void;
   off(event: MapkitEvent, handler: (...args: never[]) => void): void;
@@ -167,6 +248,33 @@ export declare class MapEngine {
   /** Straight-line distance/time — no road network involved. */
   estimateTravel(from: LngLat, to: LngLat, opts?: EstimateOptions): TravelEstimate;
 
+  /* ── trails ─────────────────────────────────────────── */
+
+  /** The trek routes on the map. */
+  getTrails(): Trail[];
+  /** Toggle the trail overlay without discarding it. */
+  setTrailsVisible(visible: boolean): this;
+  /** Frame one trail by id. Returns it, or `null` if there's no such trail. */
+  showTrail(id: string, opts?: object): Trail | null;
+
+  /* ── geofenced quests ───────────────────────────────── */
+
+  /** Every quest, each flagged with whether it's currently active. */
+  getQuests(): Quest[];
+  /**
+   * Test a position against every geofence, firing `quest:enter` /
+   * `quest:leave` as it crosses one. Called by `startQuests()`, and callable
+   * directly to drive quests from a simulated position.
+   */
+  updatePosition(position: LngLat, accuracy?: number): this;
+  /** Watch the device position and activate quests as they're reached.
+   *  Prompts for location permission. */
+  startQuests(opts?: { fly?: boolean }): this;
+  /** Stop watching. Active quests stay active until `resetQuests()`. */
+  stopQuests(): this;
+  /** Deactivate every quest without emitting `quest:leave`. */
+  resetQuests(): this;
+
   /* ── camera ─────────────────────────────────────────── */
 
   flyTo(opts: object): this;
@@ -182,6 +290,26 @@ export declare class MapEngine {
   startLocate(opts?: { element?: HTMLElement; fly?: boolean }): this;
   stopLocate(): this;
 }
+
+/**
+ * Verify a key without mounting a map — useful for failing a build early or
+ * showing your own message instead of the map's.
+ */
+export declare function verifyLicense(
+  key: string,
+  opts?: { hostname?: string | null; now?: number },
+): Promise<License>;
+
+/** Public half of the issuing keypair. Can verify keys; cannot mint them. */
+export declare const LICENSE_PUBLIC_KEY: string;
+
+/** Category-to-partner mapping behind the info card's call-to-action. */
+export declare const DEFAULT_PARTNERS: Partner[];
+/** The partner action for a listing, or `null` if its category has none. */
+export declare function partnerAction(
+  listing: Record<string, unknown>,
+  partners?: Partner[],
+): PartnerAction | null;
 
 /** Default OSM attribution text baked into the basemap source. */
 export declare const OSM_ATTRIBUTION: string;

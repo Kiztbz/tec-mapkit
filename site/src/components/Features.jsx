@@ -1,27 +1,27 @@
 const FEATURES = [
   {
-    title: 'The map is the package',
-    body: <>The campus basemap, its districts and its listings all ship inside. <code>{'<MapCanvas />'}</code> with zero props renders a real, populated map — no API key, no tile server, nothing to fetch.</>,
+    title: 'The land ships with it',
+    body: <>Terrain, water, every road and track — a real survey of the vale, inside the package. <code>{'<MapCanvas />'}</code> and a key renders all of it. No tile server, nothing to fetch.</>,
   },
   {
-    title: 'Directions built in',
-    body: <>Pick two places and <code>directions</code> draws the route — Dijkstra over the campus roads, weighted by travel time per road class, with distance and duration.</>,
+    title: 'Ways through the valley',
+    body: <>Point to a place and the map finds the road — weighted by what each track is actually like to travel, not by how straight it looks on paper.</>,
   },
   {
-    title: 'Loads instantly',
-    body: <>~320 KB of geometry, clipped to campus and simplified from a 24 MB extract. First paint is immediate rather than a progress bar you didn't ask for.</>,
+    title: 'Old walking routes',
+    body: <>Three trails from the warden's round to the long silence, each with its difficulty and its true measured length, drawn as paths rather than roads.</>,
   },
   {
-    title: 'Curated, not crowdsourced',
-    body: <>Districts and listings are authored deliberately through an admin tool and baked into the bundle — so every install shows the same reviewed data.</>,
+    title: 'Something waits there',
+    body: <>Side-quests bound to real ground. Stand inside one and it opens — a stone with two dates on it, a kitchen that keeps a lamp lit, a well that was never there.</>,
   },
   {
-    title: 'React or vanilla',
-    body: <>Framework-agnostic <code>MapEngine</code> core, with an optional React binding at <code>tec-mapkit/react</code>. Zero React overhead if you don't need it.</>,
+    title: 'Lit in an instant',
+    body: <>~320 KB of surveyed land, cut from a 24 MB extract. The vale appears at once instead of arriving in pieces.</>,
   },
   {
-    title: 'Themed by default',
-    body: <>Three palettes ship: <code>midnight</code>, <code>slate</code>, <code>daylight</code>. Or pass your own token bag. District colours come from the data.</>,
+    title: 'Passage and provision',
+    body: <>Stables offer <b>Book on Rentie</b>, kitchens offer <b>Order Now</b> through Owlit — straight from the listing, no integration work.</>,
   },
 ];
 

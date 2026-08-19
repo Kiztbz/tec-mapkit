@@ -9,3 +9,6 @@ dist/
 # npm auth token — must never be committed
 .npmrc
 .tmp-claude/
+
+# Licence signing key — must never be committed or published.
+.license-key.json

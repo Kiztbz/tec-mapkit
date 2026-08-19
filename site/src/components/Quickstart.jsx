@@ -4,14 +4,14 @@ const SNIPPET = `import { MapCanvas } from 'tec-mapkit/react';
 // listings and the directions between them all ship
 // inside the package. The parent needs a height.
 <div style={{ height: '100vh' }}>
-  <MapCanvas directions />
+  <MapCanvas apiKey={process.env.MAPKIT_KEY} directions />
 </div>`;
 
 export default function Quickstart() {
   return (
     <section id="install" className="quickstart">
-      <div className="eyebrow">get started</div>
-      <h2>Two lines of setup.</h2>
+      <div className="eyebrow">the road in</div>
+      <h2>Three steps to the vale</h2>
 
       <div className="code-group">
         <div className="code-label">1. Install</div>
@@ -24,7 +24,7 @@ export default function Quickstart() {
       </div>
 
       <div className="code-group">
-        <div className="code-label">3. Drop in the map</div>
+        <div className="code-label">3. Drop in the map, with your key</div>
         <pre><code>{SNIPPET}</code></pre>
       </div>
 

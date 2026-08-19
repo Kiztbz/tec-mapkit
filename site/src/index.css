@@ -1,33 +1,41 @@
 /* ══════════════════════════════════════════════════════════════════
    tec-mapkit — public site / reference implementation
-   Same design language as the static landing page this replaces
-   (see ../site/styles.css) — near-black ground, one hot accent
-   (magenta), one cool accent (aqua), generous type.
    ══════════════════════════════════════════════════════════════════ */
 
+/* ── The Vale ──────────────────────────────────────────────────────
+   Valley shadow for the ground, mist and moss for the land, brass for
+   anything lit. Wildflower purple is reserved for the uncanny — quests,
+   the things that shouldn't be there. Kept deliberately narrow: a page
+   with three accent colours reads as a product, one with seven reads as
+   a toy.
+   ─────────────────────────────────────────────────────────────────── */
 :root {
-  --bg:            #08060F;
-  --bg-elevated:   #12101C;
-  --surface:       #1B1729;
-  --surface-hi:    #241C35;
-  --border:        rgba(255, 255, 255, 0.08);
-  --border-hi:     rgba(255, 255, 255, 0.14);
+  --bg:            #060F11;
+  --bg-elevated:   #0C1A1C;
+  --surface:       #122324;
+  --surface-hi:    #1A2E2C;
+  --border:        rgba(232, 217, 168, 0.10);
+  --border-hi:     rgba(232, 217, 168, 0.20);
 
-  --primary:       #FF2E88;
-  --secondary:     #2DE2E6;
-  --tertiary:      #FF8A3D;
-  --violet:        #A855F7;
-  --gold:          #FFC247;
+  --primary:       #E8C979;   /* brass — lanterns, roads, emphasis */
+  --secondary:     #8FBF6A;   /* moss — living things, the valley floor */
+  --tertiary:      #D89A5C;   /* ember */
+  --violet:        #C77DC4;   /* wildflower — quests, the uncanny */
+  --mist:          #CFE3E8;   /* god-rays through cloud */
+  --gold:          #E8C979;
 
-  --ink:           #F5F1FA;
-  --ink-dim:       #B4ACC6;
-  --ink-mute:      #7A7290;
+  --ink:           #EDE6D6;   /* parchment */
+  --ink-dim:       #A9B3A4;   /* sage */
+  --ink-mute:      #72806F;
 
-  --grad-sunset:   linear-gradient(115deg, #FFC247 0%, #FF8A3D 26%, #FF2E88 62%, #A855F7 100%);
-  --grad-neon:     linear-gradient(135deg, #FF2E88, #A855F7);
+  --grad-sunset:   linear-gradient(115deg, #EDE6D6 0%, #E8C979 34%, #D89A5C 68%, #C77DC4 100%);
+  --grad-neon:     linear-gradient(135deg, #E8C979, #C77DC4);
 
-  --font-display:  'Archivo', 'Arial Black', -apple-system, sans-serif;
-  --font-body:     'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /* Cinzel is a Roman-inscription face — the letterforms of something
+     carved rather than printed. Georgia carries the fallback honestly. */
+  --font-display:  'Cinzel', 'Trajan Pro', Georgia, 'Times New Roman', serif;
+  --font-body:     'EB Garamond', Georgia, 'Times New Roman', serif;
+  --font-ui:       'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono:     'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
 
   --radius:        10px;
@@ -37,21 +45,24 @@
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; padding: 0; }
 
+/* Light falling into a valley: a cold shaft from high on one side, warm
+   ground-glow from below, and green bleeding in from the slopes. */
 body {
   background:
-    radial-gradient(90% 60% at 50% 100%, rgba(255, 46, 136, 0.14) 0%, transparent 60%),
-    radial-gradient(70% 45% at 90% 0%, rgba(45, 226, 230, 0.10) 0%, transparent 55%),
-    radial-gradient(60% 45% at 5% 5%, rgba(168, 85, 247, 0.10) 0%, transparent 55%),
+    radial-gradient(75% 50% at 62% -5%, rgba(207, 227, 232, 0.13) 0%, transparent 62%),
+    radial-gradient(90% 55% at 50% 104%, rgba(143, 191, 106, 0.11) 0%, transparent 66%),
+    radial-gradient(60% 45% at 4% 12%, rgba(199, 125, 196, 0.08) 0%, transparent 58%),
+    radial-gradient(50% 40% at 96% 78%, rgba(232, 201, 121, 0.07) 0%, transparent 60%),
     var(--bg);
   color: var(--ink);
   font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 17px;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   min-height: 100vh;
 }
 
-::selection { background: rgba(255, 46, 136, 0.4); color: #fff; }
+::selection { background: rgba(232, 201, 121, 0.4); color: #fff; }
 :focus-visible { outline: 2px solid var(--secondary); outline-offset: 3px; border-radius: 4px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -60,17 +71,30 @@ body {
 
 /* ══ Typography ══════════════════════════════════════════════════ */
 
+/* Positive tracking, not negative: inscription faces were cut with space
+   between the letters, and tightening them fights the whole point of using
+   one. Titles are set in small-caps-ish uppercase for the same reason. */
 h1, h2, h3 {
   font-family: var(--font-display);
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
   margin: 0;
   color: var(--ink);
 }
-h1 { font-size: clamp(2.6rem, 6.5vw, 5rem); text-wrap: balance; }
-h2 { font-size: clamp(1.8rem, 4vw, 3rem); margin-bottom: 20px; }
-h3 { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.01em; margin-bottom: 10px; }
+h1 {
+  font-size: clamp(2.2rem, 5.4vw, 4rem);
+  text-wrap: balance;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+h2 {
+  font-size: clamp(1.6rem, 3.2vw, 2.4rem);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 20px;
+}
+h3 { font-size: 1.1rem; font-weight: 700; letter-spacing: 0.05em; margin-bottom: 10px; }
 
 p { margin: 0 0 12px; color: var(--ink-dim); max-width: 62ch; }
 
@@ -80,33 +104,39 @@ p { margin: 0 0 12px; color: var(--ink-dim); max-width: 62ch; }
   background-clip: text;
   -webkit-text-fill-color: transparent;
   color: transparent;
-  font-style: italic;
 }
 
 .eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--font-mono);
+  font-family: var(--font-display);
   font-size: 11px;
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.22em;
   color: var(--ink-mute);
   margin-bottom: 18px;
 }
-.eyebrow::before { content: ''; width: 18px; height: 1px; background: var(--grad-neon); }
+.eyebrow::before { content: ''; width: 22px; height: 1px; background: var(--grad-neon); }
 
 code {
   font-family: var(--font-mono);
-  font-size: 0.92em;
-  color: var(--secondary);
-  background: rgba(45, 226, 230, 0.08);
+  font-size: 0.86em;
+  color: var(--primary);
+  background: rgba(232, 201, 121, 0.09);
   padding: 1px 6px;
   border-radius: 4px;
 }
 
-a { color: var(--secondary); text-decoration: none; transition: color 0.15s; }
+a { color: var(--primary); text-decoration: none; transition: color 0.15s; }
 a:hover { color: var(--ink); }
+
+/* Buttons, labels, form controls and code stay on a UI sans — a serif at
+   11px in all-caps is atmosphere at the cost of legibility, and these are
+   the parts people have to actually read and click. */
+button, select, input, .code-label, .live-badge, .tier-cadence, .docs-nav,
+.doc-table th, .region-readout, .quest-sim-buttons { font-family: var(--font-ui); }
 
 .dim { color: var(--ink-mute); }
 
@@ -120,7 +150,7 @@ a:hover { color: var(--ink); }
   align-items: center;
   justify-content: space-between;
   padding: 16px clamp(20px, 5vw, 48px);
-  background: rgba(8, 6, 15, 0.72);
+  background: rgba(6, 15, 17, 0.72);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border-bottom: 1px solid var(--border);
@@ -131,19 +161,20 @@ a:hover { color: var(--ink); }
   align-items: center;
   gap: 10px;
   font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 1.05rem;
-  letter-spacing: -0.02em;
+  font-weight: 700;
+  font-size: 0.98rem;
+  letter-spacing: 0.14em;
   color: var(--ink);
-  text-transform: lowercase;
+  text-transform: uppercase;
 }
-.logo.small { font-size: 0.95rem; }
+.logo.small { font-size: 0.88rem; }
 
 .logo-mark {
-  width: 22px; height: 22px;
-  border-radius: 5px;
+  width: 20px; height: 20px;
+  border-radius: 3px;
+  transform: rotate(45deg);
   background: var(--grad-sunset);
-  box-shadow: 0 0 12px -2px rgba(255, 46, 136, 0.7);
+  box-shadow: 0 0 12px -2px rgba(232, 201, 121, 0.7);
   flex-shrink: 0;
 }
 
@@ -178,7 +209,7 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
   font-family: var(--font-mono);
   font-size: 0.95rem;
   color: var(--ink);
-  box-shadow: 0 0 30px -8px rgba(255, 46, 136, 0.3);
+  box-shadow: 0 0 30px -8px rgba(232, 201, 121, 0.3);
 }
 .install code { background: transparent; color: var(--ink); padding: 0; }
 
@@ -187,7 +218,7 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
   background: var(--grad-sunset);
   border: none;
   border-radius: 6px;
-  color: #14030C;
+  color: #1A1206;
   font-family: var(--font-display);
   font-weight: 800;
   font-size: 0.75rem;
@@ -196,7 +227,7 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
   cursor: pointer;
   transition: transform 0.12s, box-shadow 0.2s;
 }
-.copy-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px -3px rgba(255, 46, 136, 0.7); }
+.copy-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 14px -3px rgba(232, 201, 121, 0.7); }
 .copy-btn:active { transform: translateY(0); }
 
 /* ══ Live demo section ═══════════════════════════════════════════ */
@@ -241,18 +272,18 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
   overflow: hidden;
   background: var(--bg);
   box-shadow:
-    inset 0 1px 0 rgba(255, 205, 230, 0.12),
+    inset 0 1px 0 rgba(232, 217, 168, 0.12),
     0 30px 80px -30px rgba(0, 0, 0, 0.9),
-    0 0 0 1px rgba(255, 46, 136, 0.06);
+    0 0 0 1px rgba(232, 201, 121, 0.06);
 }
-.demo-map { position: relative; width: 100%; height: clamp(400px, 55vh, 560px); background: #08060F; }
+.demo-map { position: relative; width: 100%; height: clamp(400px, 55vh, 560px); background: #060F11; }
 
 .region-readout {
   position: absolute;
   top: 14px;
   left: 14px;
   padding: 6px 12px;
-  background: rgba(12, 10, 22, 0.88);
+  background: rgba(8, 18, 20, 0.88);
   border: 1px solid var(--border-hi);
   border-left: 2px solid var(--secondary);
   border-radius: 6px;
@@ -269,12 +300,12 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
   position: absolute;
   inset: auto 14px 14px 14px;
   padding: 10px 14px;
-  background: rgba(40, 8, 20, 0.92);
-  border: 1px solid rgba(255, 46, 136, 0.4);
+  background: rgba(38, 14, 20, 0.92);
+  border: 1px solid rgba(232, 201, 121, 0.4);
   border-radius: 8px;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: #ffb4d4;
+  color: #E08898;
 }
 
 .demo-panel {
@@ -295,6 +326,29 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
 }
 .demo-code code { color: var(--ink); background: transparent; padding: 0; font-size: 0.85rem; white-space: pre; }
 
+.quest-sim {
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+}
+.quest-sim-head { font-size: 0.82rem; margin-bottom: 10px; color: var(--ink); }
+.quest-sim-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.quest-sim-buttons button {
+  padding: 5px 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-hi);
+  border-radius: 6px;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.quest-sim-buttons button:hover:not(:disabled) { border-color: var(--gold); color: var(--ink); }
+.quest-sim-buttons button:disabled { opacity: 0.4; cursor: default; }
+.quest-sim-buttons button.is-active { background: rgba(232, 201, 121, 0.16); border-color: var(--gold); color: var(--gold); }
+
 .marker-click-log {
   padding: 14px 16px;
   background: var(--surface);
@@ -309,7 +363,7 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
 
 /* Style overrides on MapLibre attribution to fit the design. */
 .maplibregl-ctrl-attrib {
-  background: rgba(12, 10, 22, 0.75) !important;
+  background: rgba(8, 18, 20, 0.75) !important;
   color: var(--ink-mute) !important;
   font-family: var(--font-mono) !important;
   font-size: 10px !important;
@@ -323,20 +377,20 @@ section { max-width: var(--max-w); margin: 0 auto; padding: clamp(60px, 9vw, 120
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; }
 .feature {
   padding: 24px;
-  background: linear-gradient(177deg, rgba(52, 41, 76, 0.44) 0%, rgba(15, 11, 26, 0.7) 100%);
+  background: linear-gradient(177deg, rgba(26, 46, 44, 0.44) 0%, rgba(9, 22, 23, 0.7) 100%);
   border: 1px solid var(--border-hi);
   border-radius: 12px;
-  box-shadow: inset 0 1px 0 rgba(255, 205, 230, 0.14), 0 8px 24px -14px rgba(0, 0, 0, 0.8);
+  box-shadow: inset 0 1px 0 rgba(232, 217, 168, 0.14), 0 8px 24px -14px rgba(0, 0, 0, 0.8);
   transition: border-color 0.22s, box-shadow 0.25s, transform 0.2s;
 }
 .feature:hover {
-  border-color: rgba(255, 46, 136, 0.4);
-  box-shadow: inset 0 1px 0 rgba(255, 205, 230, 0.22), 0 12px 32px -14px rgba(0, 0, 0, 0.8), 0 0 30px -12px rgba(255, 46, 136, 0.55);
+  border-color: rgba(232, 201, 121, 0.4);
+  box-shadow: inset 0 1px 0 rgba(232, 217, 168, 0.22), 0 12px 32px -14px rgba(0, 0, 0, 0.8), 0 0 30px -12px rgba(232, 201, 121, 0.55);
   transform: translateY(-2px);
 }
 .feature h3 { color: var(--ink); }
 .feature p { color: var(--ink-dim); font-size: 0.92rem; margin: 0; }
-.feature code { font-size: 0.85em; background: rgba(45, 226, 230, 0.1); }
+.feature code { font-size: 0.85em; background: rgba(143, 191, 106, 0.1); }
 
 /* ══ Quickstart ══════════════════════════════════════════════════ */
 
@@ -368,13 +422,106 @@ pre code { color: var(--ink); background: transparent; padding: 0; font-size: 0.
 .quickstart-note {
   margin-top: 28px;
   padding: 14px 18px;
-  background: rgba(45, 226, 230, 0.06);
-  border: 1px solid rgba(45, 226, 230, 0.22);
+  background: rgba(143, 191, 106, 0.06);
+  border: 1px solid rgba(143, 191, 106, 0.22);
   border-radius: 8px;
   font-size: 0.9rem;
   color: var(--ink-dim);
   max-width: none;
 }
+
+/* ══ Pricing ═════════════════════════════════════════════════════ */
+
+.pricing { padding-top: clamp(40px, 6vw, 80px); }
+.pricing h2 { margin-bottom: 18px; }
+.pricing-lead { font-size: 1.05rem; max-width: 68ch; margin-bottom: 40px; }
+
+.tiers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.tier {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 24px;
+  background: linear-gradient(177deg, rgba(26, 46, 44, 0.4) 0%, rgba(9, 22, 23, 0.72) 100%);
+  border: 1px solid var(--border-hi);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(232, 217, 168, 0.12);
+  height: 100%;
+}
+.tier.is-featured {
+  border-color: rgba(232, 201, 121, 0.5);
+  box-shadow: inset 0 1px 0 rgba(232, 217, 168, 0.2), 0 0 40px -16px rgba(232, 201, 121, 0.7);
+}
+.tier h3 { margin: 0; color: var(--ink); }
+
+.tier-flag {
+  position: absolute;
+  top: -10px;
+  left: 24px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--grad-sunset);
+  color: #1A1206;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tier-price { display: flex; flex-direction: column; gap: 2px; }
+.tier-amount { font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: 0.02em; color: var(--ink); }
+.tier-cadence { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; color: var(--ink-mute); }
+.tier-blurb { margin: 0; font-size: 0.9rem; }
+
+.tier-features { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 0.88rem; color: var(--ink-dim); }
+.tier-features li { position: relative; padding-left: 20px; }
+/* Inline mark rather than a bullet glyph — keeps the check aligned to the
+   first line when an item wraps to two. */
+.tier-features li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.48em;
+  width: 8px;
+  height: 4px;
+  border-left: 1.5px solid var(--secondary);
+  border-bottom: 1.5px solid var(--secondary);
+  transform: rotate(-45deg);
+}
+
+.tier-cta {
+  margin-top: auto;
+  padding: 10px 14px;
+  border: 1px solid var(--border-hi);
+  border-radius: 8px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink);
+  transition: border-color 0.18s, transform 0.12s;
+}
+.tier-cta:hover { border-color: var(--secondary); color: var(--ink); transform: translateY(-1px); }
+.tier-cta.primary { background: var(--grad-sunset); border-color: transparent; color: #1A1206; }
+.tier-cta.primary:hover { color: #1A1206; }
+
+.pricing-notes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  gap: 24px;
+  margin-top: 44px;
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
+}
+.pricing-notes h4 { margin: 0 0 8px; font-size: 0.95rem; font-weight: 700; color: var(--ink); }
+.pricing-notes p { margin: 0; font-size: 0.88rem; }
 
 /* ══ Docs / reference ════════════════════════════════════════════ */
 
@@ -408,8 +555,8 @@ pre code { color: var(--ink); background: transparent; padding: 0; font-size: 0.
 
 .docs-group { margin-bottom: 52px; }
 .docs-group-title {
-  font-size: 0.78rem;
-  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-family: var(--font-display);
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -441,8 +588,8 @@ pre code { color: var(--ink); background: transparent; padding: 0; font-size: 0.
 .doc-note {
   margin-top: 16px;
   padding: 12px 16px;
-  background: rgba(45, 226, 230, 0.055);
-  border-left: 2px solid rgba(45, 226, 230, 0.5);
+  background: rgba(143, 191, 106, 0.055);
+  border-left: 2px solid rgba(143, 191, 106, 0.5);
   border-radius: 0 6px 6px 0;
   font-size: 0.9rem !important;
   color: var(--ink-dim);
