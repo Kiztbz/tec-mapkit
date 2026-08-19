@@ -1,7 +1,7 @@
 {
   "name": "tec-mapkit",
-  "version": "2.0.0",
-  "description": "The TEC campus map as an npm package. Ships the basemap, its districts and business listings, and turn-by-turn directions over the campus road network — no API key, no tile server, no data to supply. Framework-agnostic core with a React binding and three themes.",
+  "version": "3.0.0",
+  "description": "The TEC campus map as a licensed npm package. Ships the basemap, its districts and listings, trek trails, geofenced side-quests and directions over the campus road network — all offline, no tile server and no data to supply. Requires a licence key.",
   "type": "module",
   "license": "MIT",
   "author": "Kiztbz",
@@ -13,6 +13,9 @@
   "homepage": "https://github.com/Kiztbz/tec-mapkit/tree/main/packages/mapkit#readme",
   "bugs": {
     "url": "https://github.com/Kiztbz/tec-mapkit/issues"
+  },
+  "bin": {
+    "tec-mapkit": "./bin/tec-mapkit.mjs"
   },
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -42,12 +45,16 @@
   },
   "files": [
     "dist",
+    "bin",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/core.test.mjs && node test/routing.test.mjs && node test/campus.test.mjs && node test/restrict.test.mjs",
+    "test": "node test/core.test.mjs && node test/routing.test.mjs && node test/campus.test.mjs && node test/restrict.test.mjs && node test/license.test.mjs && node test/quests.test.mjs",
+    "keygen": "node scripts/gen-keypair.mjs",
+    "issue-key": "node scripts/issue-key.mjs",
     "prepublishOnly": "npm test && node build.mjs"
   },
   "peerDependencies": {

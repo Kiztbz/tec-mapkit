@@ -10,36 +10,51 @@ import { useState } from 'react';
 // install instructions promise.
 import { MapCanvas, useMapEngine } from 'tec-mapkit/react';
 import { formatDistance, formatDuration } from 'tec-mapkit';
+// Read straight from the package's own data so the buttons exist before the
+// map has finished mounting — engine.getQuests() only answers once it's ready.
+import { campusQuests } from 'tec-mapkit/campus';
+import { DEMO_KEY } from '../demoKey.js';
 
 const SNIPPET = `import { MapCanvas } from 'tec-mapkit/react';
 
 <MapCanvas
+  apiKey={process.env.MAPKIT_KEY}
   directions
   onMarkerClick={(m) => setSelected(m)}
   onRouteChange={(r) => setEta(r)}
 />
 
-// No basemap, no markers, no data fetch, no API key.
-// The campus map, its districts and its listings all
-// ship inside the package — pick two places in the
-// panel and it routes between them.`;
+// One key and the whole thing works. The campus map,
+// its districts, its listings and the directions
+// between them all ship inside the package — nothing
+// to fetch, nothing to host, no tile bill.`;
 
 export default function LiveDemo() {
   const { engine, onReady, region } = useMapEngine();
   const [clicked, setClicked] = useState(null);
   const [route, setRoute] = useState(null);
+  const [quest, setQuest] = useState(null);
   const [error, setError] = useState(null);
+
+  /*
+   * Geofences are the one feature you can't demo on a laptop: they fire when
+   * you physically stand somewhere. `updatePosition()` exists precisely so a
+   * simulated fix can drive them, which is what these buttons do — the same
+   * code path `startQuests()` feeds from a real GPS watch, just with the
+   * position supplied rather than measured.
+   */
+  const walkTo = (q) => engine?.updatePosition([q.lng, q.lat]);
+  const leaveAll = () => { engine?.resetQuests(); setQuest(null); };
 
   return (
     <section id="demo" className="demo-section">
       <div className="demo-heading">
         <div className="eyebrow">live demo</div>
-        <h2>This map is imported, not embedded.</h2>
+        <h2>Walk it yourself</h2>
         <p>
-          The panel below is a real <code>{'<MapCanvas />'}</code> from the published package —
-          the campus basemap, its districts, its business listings and the directions between
-          them all came in with <code>npm install tec-mapkit</code>. This site fetches no
-          GeoJSON and holds no map data of its own.
+          Everything below arrived with <code>npm install tec-mapkit</code> — the land, the
+          trails, the listings and the quests bound to them. This page holds no map data of
+          its own and fetches none. Click a lantern or a path; then stand somewhere.
         </p>
       </div>
 
@@ -51,10 +66,13 @@ export default function LiveDemo() {
           <div className="demo-map">
             <MapCanvas
               style={{ position: 'absolute', inset: 0 }}
+              apiKey={DEMO_KEY}
               directions
               activeMarkerId={clicked?.id ?? null}
               onMarkerClick={(m) => setClicked(m)}
               onRouteChange={setRoute}
+              onQuestEnter={setQuest}
+              onQuestLeave={() => setQuest(null)}
               onReady={onReady}
               onError={(e) => setError(String(e?.message ?? e))}
             />
@@ -71,13 +89,37 @@ export default function LiveDemo() {
             live — {engine ? 'mounted from tec-mapkit/react' : 'mounting…'}
           </div>
           <pre className="demo-code"><code>{SNIPPET}</code></pre>
+
+          <div className="quest-sim">
+            <div className="quest-sim-head">
+              Stand somewhere
+              <span className="dim"> — quests wake to where you truly are, so step there from here</span>
+            </div>
+            <div className="quest-sim-buttons">
+              {campusQuests.map((q) => (
+                <button
+                  key={q.id}
+                  className={quest?.id === q.id ? 'is-active' : ''}
+                  onClick={() => walkTo(q)}
+                  disabled={!engine}
+                  title={`${q.radius}m radius`}
+                >
+                  {q.name}
+                </button>
+              ))}
+              <button onClick={leaveAll} disabled={!quest}>Walk away</button>
+            </div>
+          </div>
+
           <div className="marker-click-log">
-            {route
-              ? <>Route — <b>{formatDistance(route.distanceMeters)}</b> in{' '}
-                <b>{formatDuration(route.durationSeconds)}</b> along the campus roads</>
-              : clicked
-                ? <>Clicked <b>{clicked.label}</b> — category <b>{clicked.category}</b></>
-                : 'Click a pin, or pick two places in the directions panel.'}
+            {quest
+              ? <>Something stirs — <b>{quest.name}</b>{quest.reward && <> · badge <b>{quest.reward}</b></>}</>
+              : route
+                ? <>A way — <b>{formatDistance(route.distanceMeters)}</b> in{' '}
+                  <b>{formatDuration(route.durationSeconds)}</b> over the ground</>
+                : clicked
+                  ? <>Clicked <b>{clicked.label}</b> — category <b>{clicked.category}</b></>
+                  : 'Follow a path, open a lantern, or ask the map for a way between two places.'}
           </div>
         </div>
       </div>

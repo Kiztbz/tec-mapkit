@@ -8,14 +8,42 @@
  */
 export const CAMPUS_BUSINESSES = [
   {
+    "id": "food-outlet",
     "name": "Food Outlet",
     "category": "Restaurant",
     "lng": 77.968851,
     "lat": 30.407764,
     "address": "Doon Scholar Road",
-    "phone": "123456789",
-    "website": "bhook.food",
-    "rating": 4,
-    "id": "food-outlet"
+    "rating": 4
+  },
+  {
+    "id": "ridge-cafe",
+    "name": "Ridge Cafe",
+    "category": "Cafe",
+    "demo": true,
+    "lng": 77.97042,
+    "lat": 30.41438,
+    "address": "Near the main quadrangle",
+    "rating": 4.3
+  },
+  {
+    "id": "zippy-scooty",
+    "name": "Zippy Scooty Rentals",
+    "category": "Scooty Rental",
+    "demo": true,
+    "lng": 77.96731,
+    "lat": 30.41208,
+    "address": "Gate 2, Bidholi Road",
+    "rating": 4.6
+  },
+  {
+    "id": "valley-wheels",
+    "name": "Valley Wheels",
+    "category": "Two-Wheeler Rentals",
+    "demo": true,
+    "lng": 77.97218,
+    "lat": 30.41815,
+    "address": "Ridge Road, opposite the trailhead",
+    "rating": 4.1
   }
 ];

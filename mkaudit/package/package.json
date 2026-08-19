@@ -1,0 +1,75 @@
+{
+  "name": "tec-mapkit",
+  "version": "2.0.0",
+  "description": "The TEC campus map as an npm package. Ships the basemap, its districts and business listings, and turn-by-turn directions over the campus road network — no API key, no tile server, no data to supply. Framework-agnostic core with a React binding and three themes.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Kiztbz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kiztbz/tec-mapkit.git",
+    "directory": "packages/mapkit"
+  },
+  "homepage": "https://github.com/Kiztbz/tec-mapkit/tree/main/packages/mapkit#readme",
+  "bugs": {
+    "url": "https://github.com/Kiztbz/tec-mapkit/issues"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js",
+      "require": "./dist/react.cjs"
+    },
+    "./campus": {
+      "types": "./dist/campus.d.ts",
+      "import": "./dist/campus.js",
+      "require": "./dist/campus.cjs"
+    },
+    "./authoring": {
+      "types": "./dist/authoring.d.ts",
+      "import": "./dist/authoring.js",
+      "require": "./dist/authoring.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/core.test.mjs && node test/routing.test.mjs && node test/campus.test.mjs && node test/restrict.test.mjs",
+    "prepublishOnly": "npm test && node build.mjs"
+  },
+  "peerDependencies": {
+    "maplibre-gl": ">=3.0.0",
+    "react": ">=17"
+  },
+  "peerDependenciesMeta": {
+    "maplibre-gl": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "keywords": [
+    "map",
+    "maplibre",
+    "vector-map",
+    "campus-map",
+    "directions",
+    "routing",
+    "dark-map"
+  ],
+  "sideEffects": false
+}

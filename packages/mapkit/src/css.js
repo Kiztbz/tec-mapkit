@@ -50,21 +50,74 @@ const CSS = `
  * fighting specificity.
  */
 const DIRECTIONS_CSS = `
-.mk-directions{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;padding:12px 14px;border-radius:10px;background:rgba(12,14,20,0.92);border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 32px -12px rgba(0,0,0,0.8);color:#F2F4F8;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.mk-dir-fields{display:flex;flex:1 1 340px;gap:10px;min-width:0}
-.mk-dir-field{display:flex;flex-direction:column;gap:4px;flex:1 1 0;min-width:0}
-.mk-dir-label{font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:#9AA3B2}
-.mk-dir-row{display:flex;gap:6px;min-width:0}
-.mk-dir-select{flex:1;min-width:0;padding:6px 8px;border-radius:6px;background:#0B0D13;color:inherit;border:1px solid rgba(255,255,255,0.16);font:inherit}
-.mk-directions button{padding:6px 11px;border-radius:6px;background:#1A1F2B;color:inherit;border:1px solid rgba(255,255,255,0.16);font:inherit;cursor:pointer}
-.mk-directions button:hover:not(:disabled){border-color:#2DE2E6}
+.mk-directions{position:absolute;left:12px;right:12px;bottom:12px;z-index:4;display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-radius:12px;background:rgba(10,21,24,0.95);border:1px solid rgba(255,255,255,0.14);box-shadow:0 16px 40px -16px rgba(0,0,0,0.85);color:#EDE6D6;font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.mk-directions button{padding:6px 11px;border-radius:6px;background:#152524;color:inherit;border:1px solid rgba(255,255,255,0.16);font:inherit;cursor:pointer}
+.mk-directions button:hover:not(:disabled){border-color:#E8C979}
 .mk-directions button:disabled{opacity:0.45;cursor:default}
-.mk-dir-pick.is-active{background:#2DE2E6;color:#06222B;border-color:#2DE2E6;font-weight:600}
-.mk-dir-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mk-dir-readout{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:rgba(45,226,230,0.13);color:#2DE2E6;white-space:nowrap}
-.mk-dir-sep{opacity:0.5}
-.mk-dir-error{color:#FF8FA8}
-@media (max-width:560px){.mk-dir-fields{flex:1 1 100%;flex-wrap:wrap}.mk-dir-field{flex:1 1 100%}}
+
+.mk-dir-head{display:flex;align-items:center;gap:8px}
+.mk-dir-modes{display:flex;gap:4px;padding:3px;border-radius:8px;background:rgba(255,255,255,0.05)}
+.mk-dir-modes button{padding:4px 12px;border:none;background:transparent;border-radius:6px;font-size:12px;color:#9DA898}
+.mk-dir-modes button.is-active{background:#E8C979;color:#1A1206;font-weight:600}
+.mk-dir-modes button:hover:not(.is-active){color:#EDE6D6}
+.mk-dir-collapse{margin-left:auto;width:26px;height:26px;padding:0!important;line-height:1;font-size:16px;color:#9DA898}
+
+.mk-dir-fields{display:flex;align-items:flex-end;gap:8px;min-width:0}
+.mk-dir-field{display:flex;flex-direction:column;gap:4px;flex:1 1 0;min-width:0}
+.mk-dir-label{font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:#9DA898}
+.mk-dir-row{display:flex;gap:6px;min-width:0}
+.mk-dir-select{flex:1;min-width:0;padding:7px 8px;border-radius:6px;background:#0A1518;color:inherit;border:1px solid rgba(255,255,255,0.16);font:inherit}
+.mk-dir-pick{white-space:nowrap}
+.mk-dir-pick.is-active{background:#E8C979;color:#1A1206;border-color:#E8C979;font-weight:600}
+.mk-dir-swap{margin-bottom:1px;padding:7px 9px!important;line-height:1}
+
+.mk-dir-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.mk-dir-readout{display:inline-flex;align-items:baseline;gap:7px;padding:5px 11px;border-radius:6px;background:rgba(232,201,121,0.15);color:#E8C979;white-space:nowrap}
+.mk-dir-readout b{font-size:15px}
+.mk-dir-mode-name{opacity:0.75}
+.mk-dir-sep{opacity:0.45}
+.mk-dir-hint{color:#79857A}
+.mk-dir-error{color:#E08898}
+.mk-dir-clear{margin-left:auto}
+.mk-dir-reopen{position:absolute;left:12px;bottom:12px;z-index:4;padding:9px 16px;border-radius:999px;background:rgba(10,21,24,0.95);color:#EDE6D6;border:1px solid rgba(255,255,255,0.16);font:600 13px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;cursor:pointer;box-shadow:0 10px 26px -12px rgba(0,0,0,0.85)}
+.mk-dir-reopen:hover{border-color:#E8C979}
+
+@media (max-width:560px){.mk-dir-fields{flex-wrap:wrap}.mk-dir-field{flex:1 1 100%}.mk-dir-swap{display:none}}
+
+/* Info card — listings, trails and quests. */
+.mk-card{position:absolute;top:12px;right:12px;z-index:5;width:min(300px,calc(100% - 24px));padding:16px 18px;border-radius:12px;background:rgba(10,21,24,0.96);border:1px solid rgba(255,255,255,0.14);box-shadow:0 16px 40px -16px rgba(0,0,0,0.85);color:#EDE6D6;font:13px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.mk-card.is-quest{border-color:rgba(199,125,196,0.55);box-shadow:0 16px 40px -16px rgba(0,0,0,0.85),0 0 40px -14px rgba(199,125,196,0.6)}
+.mk-card-close{position:absolute;top:8px;right:8px;width:26px;height:26px;padding:0;border:none;background:transparent;color:#79857A;font-size:19px;line-height:1;cursor:pointer;border-radius:6px}
+.mk-card-close:hover{color:#EDE6D6;background:rgba(255,255,255,0.07)}
+.mk-card-eyebrow{font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#9DA898;margin-bottom:5px;padding-right:24px}
+.mk-card-quest-flag{color:#C77DC4}
+.mk-card-title{margin:0 0 8px;font-family:Cinzel,"Trajan Pro",Georgia,"Times New Roman",serif;font-size:17px;font-weight:700;letter-spacing:0.02em;padding-right:24px}
+.mk-card-desc{margin:0 0 12px;color:#9DA898}
+.mk-card-rows{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.mk-card-row{display:flex;gap:10px;font-size:12.5px}
+.mk-card-key{flex:0 0 62px;color:#79857A}
+.mk-card-val{flex:1;min-width:0;color:#D6D0C0;word-break:break-word}
+.mk-card-val a{color:#E8C979;text-decoration:none}
+.mk-card-rating{color:#E8C979;letter-spacing:1px}
+.mk-card-rating-num{color:#9DA898;margin-left:6px;letter-spacing:0}
+.mk-card-reward{margin-top:4px;padding:7px 11px;border-radius:6px;background:rgba(199,125,196,0.16);color:#C77DC4;font-size:12px;font-weight:600}
+.mk-card-actions{display:flex;gap:8px;flex-wrap:wrap}
+.mk-card-btn{flex:1 1 auto;padding:8px 12px;border-radius:7px;background:#152524;color:#EDE6D6;border:1px solid rgba(255,255,255,0.16);font:inherit;font-weight:600;font-size:12.5px;text-align:center;text-decoration:none;cursor:pointer;white-space:nowrap}
+.mk-card-btn:hover{border-color:#E8C979}
+.mk-card-btn.is-partner{background:#E8C979;color:#1A1206;border-color:#E8C979}
+.mk-card-btn.is-partner:hover{filter:brightness(1.08)}
+.mk-card-btn.is-rentie{background:#C77DC4;border-color:#C77DC4;color:#fff}
+.mk-card-btn.is-owlit{background:#D89A5C;border-color:#D89A5C;color:#221004}
+
+@media (max-width:560px){.mk-card{top:auto;bottom:auto;right:12px;left:12px;width:auto}}
+
+.mk-locked{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:24px;background:#0A1518;color:#EDE6D6;font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.mk-locked-card{max-width:420px;padding:20px 22px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.14);text-align:center}
+.mk-locked-title{font-weight:700;margin-bottom:8px}
+.mk-locked-body{margin:0;color:#9DA898;font-size:13px}
+.mk-locked.is-setup .mk-locked-card{border-color:rgba(232,201,121,0.45);text-align:left}
+.mk-locked-hint{margin:12px 0 0;padding-top:10px;border-top:1px solid rgba(255,255,255,0.09);color:#79857A;font-size:12px}
+.mk-locked-hint code{padding:2px 6px;border-radius:4px;background:rgba(232,201,121,0.12);color:#E8C979;font-family:ui-monospace,SFMono-Regular,Consolas,monospace}
 `;
 
 let checked = false;

@@ -53,6 +53,34 @@ export const daylight = {
   service: '#e2ded6',
 };
 
-export const PALETTES = { midnight, slate, daylight };
+/**
+ * The Vale — the map as a place in a story rather than a diagram.
+ *
+ * Deep valley shadow for the ground, moss and fern for the land, misted
+ * blue-green for water, and roads picked out in aged brass rather than white.
+ * The greens are deliberately desaturated against the highlight colours the
+ * overlays use (wildflower purple for quests, brass for trails), so waypoints
+ * read as things happening *on* the land rather than as more terrain.
+ *
+ * Warm light on cool ground is what stops a dark map looking merely switched
+ * off: the road network is the brightest thing here by some margin, which is
+ * also what makes it legible.
+ */
+export const vale = {
+  background: '#0A1518',
+  residential: '#11201F',
+  commercial: '#132422',
+  industrial: '#101E1D',
+  park: '#12291A',
+  water: '#08171F',
+  waterway: '#0D2530',
+  roadCasing: '#050C0E',
+  motorway: '#E8D9A8',
+  primary: '#C9B27C',
+  tertiary: '#8A7A55',
+  service: '#4A4433',
+};
 
-export const DEFAULT_PALETTE = 'midnight';
+export const PALETTES = { vale, midnight, slate, daylight };
+
+export const DEFAULT_PALETTE = 'vale';

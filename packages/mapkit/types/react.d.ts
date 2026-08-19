@@ -5,8 +5,11 @@ import type {
   MapView,
   MarkerClickEvent,
   Palette,
+  Partner,
+  QuestEvent,
   RegionChangeEvent,
   RouteResult,
+  Trail,
 } from './index';
 
 /**
@@ -17,6 +20,13 @@ import type {
  * them logs a warning and is ignored.
  */
 export interface MapCanvasProps {
+  /**
+   * Licence key. **Required** — without a valid one the map renders a short
+   * "unavailable" notice, loads no data, and `onError` fires with a
+   * `LicenseError`.
+   */
+  apiKey: string;
+
   /* Construction — read once on mount. */
   /** Defaults to the campus centre. */
   center?: LngLat;
@@ -51,6 +61,23 @@ export interface MapCanvasProps {
   flyIn?: { zoom?: number; duration?: number; delay?: number } | null;
   interactive?: boolean;
   dragRotate?: boolean;
+
+  /** Show the bundled trek trails. Default `true`. */
+  trails?: boolean;
+  /** Show the bundled geofenced side-quests. Default `true`. */
+  quests?: boolean;
+  /**
+   * Watch the device position so quests activate when someone walks into one.
+   * Default `false` — it prompts for location permission, so it's opt-in.
+   */
+  watchQuests?: boolean;
+  /** Open a card when a listing, trail or quest is selected. Default `true`. */
+  infoCard?: boolean;
+  /** Overrides the category-to-partner mapping behind the card's CTA. */
+  partners?: Partner[];
+  onTrailClick?: (trail: Omit<Trail, 'geometry'>) => void;
+  onQuestEnter?: (quest: QuestEvent) => void;
+  onQuestLeave?: (quest: QuestEvent) => void;
 
   /* Directions. */
   /** Show the built-in directions panel: pick two of the map's own places (or

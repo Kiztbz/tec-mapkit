@@ -7,6 +7,29 @@
  */
 
 /** Deterministic colour for a category name, so palettes stay stable per label. */
+/**
+ * Pin colours, drawn from the Vale palette.
+ *
+ * A curated list rather than a hue derived from the hash: spreading hashes
+ * across the whole colour wheel produces a rainbow of pins, and on a map this
+ * dark and this green half of that wheel is either invisible or clashing.
+ * Picking from a fixed set keeps pins deterministic *and* guarantees every
+ * one of them belongs to the palette, which hoping a hue range behaves does
+ * not.
+ *
+ * Ordered so adjacent hashes land on visibly different colours.
+ */
+const PIN_COLORS = [
+  '#E8C979', // brass
+  '#C77DC4', // wildflower
+  '#8FBF6A', // moss
+  '#CFE3E8', // mist
+  '#D89A5C', // ember
+  '#7FB0C4', // river
+  '#C4707A', // rose quartz
+  '#A99BD6', // dusk
+];
+
 export function categoryColor(category, overrides = {}) {
   if (overrides[category]) return overrides[category];
   let hash = 0;
@@ -14,7 +37,7 @@ export function categoryColor(category, overrides = {}) {
     hash = ((hash << 5) - hash) + category.charCodeAt(i);
     hash |= 0;
   }
-  return `hsl(${Math.abs(hash) % 360}, 70%, 55%)`;
+  return PIN_COLORS[Math.abs(hash) % PIN_COLORS.length];
 }
 
 /** Single-glyph badge for a category, used on the generated pin icon. */
